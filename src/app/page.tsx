@@ -68,7 +68,29 @@ import type {
 } from "@/types";
 
 type Overlay = "cabin" | "shelf" | "journal" | "friends" | null;
+function pickKeepsake(room: Room): JournalEntry["keepsake"] {
+  for (const speaker of ["purr_cat", "shiba", "kanshan"] as const) {
+    const personal = room.turns.findLast(
+      (t) => t.speaker === speaker && (t.kind === "reply" || t.kind === "note") && t.text.trim(),
+    );
+    if (personal) return { speaker, text: clipKeepsake(personal.text) };
+  }
+  const openingCat = room.turns.find((t) => t.speaker === "purr_cat" && t.text.trim());
+  if (openingCat) return { speaker: "purr_cat", text: clipKeepsake(openingCat.text) };
+  for (const speaker of ["shiba", "kanshan"] as const) {
+    const turn = room.turns.findLast((t) => t.speaker === speaker && t.text.trim());
+    if (turn) return { speaker, text: clipKeepsake(turn.text) };
+  }
+  const cat = room.result?.dialogues.find((d) => d.speaker === "purr_cat" && d.text.trim());
+  if (cat) return { speaker: cat.speaker, text: clipKeepsake(cat.text) };
+}
+function clipKeepsake(raw: string) {
+  const chars = Array.from(raw.trim());
+  return chars.length > 90 ? chars.slice(0, 90).join("") + "…" : chars.join("");
+}
+
 export default function Home() {
+  const [justCommitted, setJustCommitted] = useState(false);
   const [viewing, setViewing] = useState<PassageBookmark | null>(null);
   const [partner, setPartner] = useState<Speaker>("purr_cat");
   function meet(s: Speaker) {
@@ -225,6 +247,7 @@ export default function Home() {
   }
   const read = useCallback(
     (item: ZhihuItem) => {
+      setJustCommitted(false);
       pushTrail(item, question ?? undefined);
     },
     [question],
@@ -335,6 +358,7 @@ export default function Home() {
     }
   }
   function openRoom(context?: ReadingTrailItem[], resumeKey?: string, bookmark?: PassageBookmark) {
+    setJustCommitted(false);
     cancelRoomRequests();
     setError(null);
     setFolding(false);
@@ -410,8 +434,10 @@ export default function Home() {
     const sources = [
       ...new Map([...room.context, ...r.curatedSources].map((s) => [s.url, s])).values(),
     ];
+    const keepsake = pickKeepsake(room);
     addJournal(
       {
+        ...(keepsake ? { keepsake } : {}),
         topicTitle: (room.context.at(-1)?.origin === "sample" ? "〔试读〕" : "") + r.topicTitle,
         ...(room.bookmark ? { bookmark: room.bookmark } : {}),
         oneLineTakeaway: r.controlCard.oneLineTakeaway,
@@ -426,6 +452,7 @@ export default function Home() {
       },
       `round:${room.key}`,
     );
+    setJustCommitted(true);
     updateBook((b) =>
       changeRoom(b.pending?.key === room.key ? dismissNote(b) : b, room.key, (t) => ({
         ...t,
@@ -523,7 +550,7 @@ export default function Home() {
                       <div className="kicker">FROM OUR DESK · 本地试读</div>
                       <h3>先翻一页伴读手记</h3>
                       <p>
-                        知乎书单尚未连上。这两篇由伴读编辑室撰写，不是知乎回答；阅读、留便签和开圆桌都可以照常体验。
+                        知乎书单尚未连上。这三篇由伴读编辑室撰写，不是知乎回答；阅读、留便签和开圆桌都可以照常体验。
                       </p>
                       {sampleItems.map((t, index) => (
                         <div className="sample-leaf" key={t.id}>
@@ -592,6 +619,7 @@ export default function Home() {
         </main>
         {!overlay && (
           <KanshanDock
+            afterglow={justCommitted}
             count={recentCount}
             onOpen={() => openRoom()}
             invited={!!book.pending}
@@ -741,6 +769,7 @@ export default function Home() {
             onToggle={() => updateBook((b) => setNotes(b, !b.enabled))}
             onClear={() => {
               cancelRoomRequests();
+              setJustCommitted(false);
               clearCompanion();
               setDrafts({});
               setKey(null);

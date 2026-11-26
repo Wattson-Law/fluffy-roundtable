@@ -213,6 +213,8 @@ ${personaNotes}
 6. 每条 text <= 120 字，中文口语，像朋友围炉聊天，不要客服腔、不要列条目。
 7. 绝不承诺「剩下的都没问题」。
 
+自然呼应读者刚看过的具体处境或句意。没有评论就用伙伴自己的话说明，不把生硬的免责声明当台词。让小动物自然地接一次话或安抚一下同伴，像坐在同一张桌边。
+
 只输出 JSON，结构：
 {"mode":"...","topicTitle":"...","dialogues":[{"speaker":"purr_cat","mood":"warm","text":"...","quoteRef":{"sourceTag":"READ_0","excerpt":"原文逐字片段","reason":"为何高亮"}}],"curatedSourceTags":["NEW_0"],"followUpQuestion":{"prompt":"...","choices":[{"id":"a","label":"..."}]},"controlCard":{"oneLineTakeaway":"...","microAction":"...","catBadgeTheme":"compass_orange","catBadgeName":"..."}}
 

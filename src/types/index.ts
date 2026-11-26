@@ -99,6 +99,7 @@ export interface PassageBookmark {
 
 /** 《清醒猫咖手账》存档条目 */
 export interface JournalEntry {
+  keepsake?: { speaker: Speaker; text: string };
   bookmark?: PassageBookmark;
   id: string;
   createdAt: number;

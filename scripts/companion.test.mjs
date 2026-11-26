@@ -15,7 +15,9 @@ import {
   setNotes,
   selectComment,
 } from "../src/lib/companion.ts";
-import { getHistory, getTrail, pushTrail, clearTrail } from "../src/lib/storage.ts";
+import { buildSync } from "esbuild";
+import { sampleItems, sampleRound } from "../src/lib/reading-samples.ts";
+import { addJournal, getJournal, getHistory, getTrail, pushTrail, clearTrail } from "../src/lib/storage.ts";
 const at = 1_800_000_000_000;
 const item = (n) => ({
   id: `${n}`,
@@ -293,5 +295,53 @@ test("two clips and a whole-article room survive reload without sharing progress
   } finally {
     clearCompanion();
     delete globalThis.window;
+  }
+});
+
+const advice = /不过|但是|你可以|建议你|应该先|你应该|你最好|你得先|你必须|不妨先|试着去/;
+
+test("late-night reading has its own five voices and preserves the earlier bookmark link", () => {
+  const [first, second, third] = sampleItems;
+  assert.equal(third?.id, "late-night-scroll");
+  const round = sampleRound([third]);
+  assert.equal(round.mode, "anti_anxiety");
+  assert.deepEqual(round.dialogues.map((d) => d.speaker), ["purr_cat", "owl", "shiba", "purr_cat", "kanshan"]);
+  assert.doesNotMatch(round.dialogues[0].text, advice);
+  assert.ok(third.contentText.includes(round.dialogues[1].quoteRef.excerpt));
+  assert.equal(round.curatedSources[0].url, "/?sample=two-bookmarks");
+  assert.equal(sampleRound([second]).curatedSources[0].url, "/?sample=weekend-notebook");
+  assert.equal(first.id, "weekend-notebook");
+});
+
+test("journal round-trips warm quotes without losing old entries or admitting malformed quotes", (t) => {
+  const store = new Map();
+  const oldWindow = globalThis.window;
+  globalThis.window = { localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  t.after(() => { if (oldWindow === undefined) delete globalThis.window; else globalThis.window = oldWindow; });
+  const card = { topicTitle: "窗边", ...sampleRound([sampleItems[0]]).controlCard, sources: [] };
+  const key = "fr.journalCats";
+  store.set(key, JSON.stringify([undefined, null, { speaker: "user", text: "你好" }, { speaker: "owl", text: "  " }, { speaker: "shiba", text: 42 }].map((keepsake, id) => ({ ...card, id: String(id), createdAt: at, keepsake }))));
+  const keepsake = { speaker: "purr_cat", text: "窗边的座位给你留着。" };
+  addJournal({ ...card, keepsake }, "new");
+  const [saved, ...older] = getJournal();
+  assert.deepEqual(saved.keepsake, keepsake);
+  assert.deepEqual(older.map(e => e.id), ["0", "1", "2", "3", "4"]);
+  assert.ok(older.every(e => e.keepsake === undefined));
+});
+
+test("fallback dog stays protective without inventing comments and cat opens without advice", async () => {
+  // Bundle the same server module without Next's server-only marker in Node's test runner.
+  const { outputFiles } = buildSync({ entryPoints: ["src/lib/fallback-engine.ts"], bundle: true, write: false,
+    platform: "node", format: "esm", alias: { "server-only": "next/dist/compiled/server-only/empty.js" } });
+  const { buildFallbackDialogues } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
+  for (const mode of ["anti_anxiety", "decision_debate", "topic_digest"]) {
+    for (const contentText of ["只是一个周末。", "私信领取路线图。"]) {
+      const lines = buildFallbackDialogues([{ ...item(1), title: "你应该从哪里读起？", contentText, comments: [] }], [], mode);
+      const dog = lines.find(d => d.speaker === "shiba");
+      assert.match(dog.text, /没有返回可核对的精选评论/);
+      assert.match(dog.text, /探头/);
+      assert.equal(dog.quoteRef, undefined);
+      assert.doesNotMatch(lines[0].text, advice);
+    }
   }
 });

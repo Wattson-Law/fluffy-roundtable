@@ -2,6 +2,7 @@
 import { X, BookHeart } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
 import type { JournalEntry, PassageBookmark } from "@/types";
+import { names } from "@/lib/companion";
 import { art } from "@/lib/art";
 import { PaperDialog } from "@/components/companion/PaperDialog";
 import { dateLabel } from "@/components/companion/ReadingNotebook";
@@ -34,11 +35,11 @@ export function CatJournalDrawer({
           </button>
         </header>
         <div className="shelf-list drawer-page">
-          <p className="muted">{entries.length ? `已收录 ${entries.length} 张 · 只收下你亲自拍板的卡片。` : "只收下你亲自拍板的卡片。一起读过的原帖，也会夹在卡片里。"}</p>
+          <p className="muted">{entries.length ? `已收录 ${entries.length} 张 · 每张都是你亲自拍板留下的小凭证。` : "只收下你亲自拍板的卡片。一起翻过的原帖和那天的暖话，都会悄悄夹在里面。"}</p>
           {!entries.length ? (
             <div className="shelf-empty">
               <img src={art.sleeping} alt="睡着的呼噜猫" />
-              <p>第一张卡片的位置，给你留着。</p>
+              <p>第一张卡片的位置，一直给你暖着。</p>
             </div>
           ) : (
             entries.map((e) => (
@@ -54,6 +55,12 @@ export function CatJournalDrawer({
                   <b>记下的小行动</b>
                   <p>{e.microAction}</p>
                 </div>
+                {e.keepsake && (
+                  <blockquote className="journal-keepsake" data-speaker={e.keepsake.speaker}>
+                    <span>那天{names[e.keepsake.speaker]}说</span>
+                    <p>「{e.keepsake.text}」</p>
+                  </blockquote>
+                )}
                 {e.bookmark && <BookmarkTicket mark={e.bookmark} onLocate={() => onLocate(e.bookmark!)} />}
                 <div className="source-list">
                   {e.sources.map((s, i) => (

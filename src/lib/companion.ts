@@ -208,30 +208,30 @@ const privateSubject = sensitiveText;
 const themes = [
   {
     re: /选[择项]|两条路|取舍|纠结|拿不定|比较|犹豫|还是先/,
-    note: "上回聊到怎么做选择，我还记得。还没想定的部分，我也愿意听。",
+    note: "上回你在两个选择之间来回惦记，我还记得。还没想定的那一半，窗边随时愿意接着听。",
   },
   {
     re: /原文|证据|出处|引用|来源|依据|数字/,
-    note: "上回你想把原文看明白一点。要是那句话还挂在心里，我在窗边听。",
+    note: "上回你想把原文里的那句话核对明白。要是它还挂在心里，来窗边咱们再慢慢摊开看。",
   },
   {
     re: /累|歇|没力气|疲惫|压力|喘口气/,
-    note: "上回你说有些累。我把窗边的垫子留着，今天不说话也好。",
+    note: "上回你说有些累了。窗边的软垫子给你留着，今天不说话，单坐一会儿也挺好。",
   },
   {
     re: /只想说说|只想聊聊|听我说|别给建议|不想要建议/,
-    note: "你上回说，只是想有人听听。我不出主意，还是给你留着那把椅子。",
+    note: "你上回说，只想找个人听听。我不出主意，椅子还是照旧给你暖着。",
   },
   {
     re: /摄影|拍照|照片|拍鸟/,
-    note: "上回聊到了拍照。要是又看到什么想留住的画面，我愿意听你讲。",
+    note: "上回聊到了拍照。要是路上又撞见什么想留住的小画面，我随时愿意听你讲。",
   },
   {
     re: /计划|笔记|项目|学[习不]|课程|进度/,
-    note: "上回说起想做的那件事，我还记得。无论有没有新进展，窗边都给你留了位置。",
+    note: "上回说起想做的那件小事，我还记挂着。不管有没有新进度，窗边都有你的位置。",
   },
 ];
-const ordinaryNote = "上次聊到一半的小屋还开着。想接着说，我在听；想继续看书也好。";
+const ordinaryNote = "上次聊到一半的小屋还亮着灯。想接着说说，我都在听；想继续安静看书也很好。";
 type SpeechReply = Pick<Turn, "text" | "quoteRef"> & { speaker: Speaker };
 export type SpeechStart = { book: Book; anchor?: string; fallback?: SpeechReply };
 
@@ -315,7 +315,7 @@ export function startSpeech(
   const fallback: SpeechReply = mute
     ? {
         speaker: "purr_cat",
-        text: "好，我不再主动留便签了。你来敲窗时，我还在。",
+        text: "好呀，那我就不主动去敲窗留便签了。哪天你想找人坐坐，推门我都在。",
       }
     : withdraw
       ? { speaker: turn.named ?? "kanshan", text: "好，接下来不再带这段原文和刚才的聊天。" }
@@ -525,7 +525,7 @@ export function takeNote(b: Book, key: string, now: number, destination = key): 
         { ...r, conversation: { need: "ack" } },
         "purr_cat",
         "note",
-        "窗边给你留着位置。今天想聊什么都行。",
+        "窗边的椅子一直给你留着。今天不管大事小事，想从哪句说起都行。",
         now,
       ),
     );

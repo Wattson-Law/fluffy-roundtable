@@ -353,10 +353,19 @@ export function clearCompanion() {
   );
   clearTrail();
 }
+function validKeepsake(v: unknown): v is NonNullable<JournalEntry["keepsake"]> {
+  return typeof v === "object" && v !== null && "speaker" in v &&
+    (v.speaker === "purr_cat" || v.speaker === "owl" || v.speaker === "shiba" || v.speaker === "kanshan") &&
+    "text" in v && typeof v.text === "string" && v.text.trim().length > 0;
+}
 export function getJournal(): JournalEntry[] {
   const v = read<JournalEntry[]>(JOURNAL, []);
   return Array.isArray(v)
-    ? v.map((e) => (e.bookmark && !isBookmark(e.bookmark) ? { ...e, bookmark: undefined } : e))
+    ? v.filter(e => e && typeof e === "object").map(e => ({
+        ...e,
+        bookmark: isBookmark(e.bookmark) ? e.bookmark : undefined,
+        keepsake: validKeepsake(e.keepsake) ? e.keepsake : undefined,
+      }))
     : [];
 }
 export function addJournal(

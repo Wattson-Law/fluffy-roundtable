@@ -1620,10 +1620,30 @@ button.evidence-card { width: 100%; text-align: left; }
   border: 1px solid #cad4c3; border-radius: 50%; color: #365e4e; font: 600 12px var(--serif); }
 .dock-whisper { cursor: pointer; padding: 4px 9px; margin: 0 6px -4px 0; border: 1px solid #ded6c1;
   border-radius: 9px 9px 2px 9px; background: #fffaf0; color: #69614e; font: 12px/1.55 var(--serif); }
+.dock-whisper[data-mood="afterglow"] { border-color: #d7b292; background: #fdf5ea; color: #7a4c36; }
+.journal-keepsake { border-left: 2.5px solid var(--scarf, #628365); background: #fdf9ee; padding: 7px 10px;
+  margin: 8px 0; border-radius: 3px 8px 8px 3px; overflow-wrap: anywhere; }
+.journal-keepsake span { display: block; font-size: 10.5px; color: var(--scarf, #628365); font-weight: 650; margin-bottom: 2px; }
+.journal-keepsake p { margin: 0; font: italic 13px/1.68 var(--serif); color: #5b4d3c; }
 .gather-note:not(.window-welcome) { padding: 8px 12px; margin-top: 7px; }
 .gather-note:not(.window-welcome) p { border-inline-start: 1px solid #cbb891; padding-inline-start: 10px;
   margin: 4px 0; line-height: 1.5; text-wrap: balance; }
 .gather-note .paper-link { display: inline-block; margin-inline-start: 4px; }
+@media (max-width: 460px) and (max-height: 650px) {
+  /* Share the caption row with the optional link; keep the excerpt and privacy note uncut. */
+  .gather-note:not(.window-welcome):has(.paper-link) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "label link" "quote quote" "privacy privacy";
+    align-items: center;
+    padding: 4px 10px 6px;
+    margin-top: 4px;
+  }
+  .gather-note small { grid-area: label; }
+  .gather-note .paper-link { grid-area: link; }
+  .gather-note:not(.window-welcome) p { grid-area: quote; font-size: 14px; margin: 2px 0 4px; }
+  .gather-note span { grid-area: privacy; }
+}
 .room-continue.is-primary { background: #365e4e; color: #fffef7; border-color: #365e4e; }
 .decision-paper { position: relative;
   background-image: repeating-linear-gradient(transparent 0 23px, #bba78022 23px 24px); }

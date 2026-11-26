@@ -24,12 +24,12 @@ function evidence(room: Room, term?: string): Omit<Reply, "speaker"> {
     mark = room.bookmark;
   if (!row)
     return {
-      text: "这桌没带文章，我手上没有原句。你可以把在意的那句话带进来。",
+      text: "这桌还没带文章进来呢，我手边没有原句。你有哪句话挂在心里，直接带进来就行。",
     };
   const body = row.contentText;
   if (term && !body.includes(term))
     return {
-      text: `这篇带进来的文字里没找到「${term}」。我先不拿别篇替作者解释。`,
+      text: `我把这篇带进来的字来回翻了一遍，没找到「${term}」。我不拿别篇替作者补意思，免得把你带偏。`,
     };
   const q = room.result?.dialogues.find(
     (l) =>
@@ -56,7 +56,7 @@ function evidence(room: Room, term?: string): Omit<Reply, "speaker"> {
             Math.min(start + 150, end < 0 ? body.length : at + (term?.length ?? 0) + end + 1),
           )
           .trim();
-  if (!excerpt) return { text: "还没有能核对的正文。我先不猜作者是什么意思。" };
+  if (!excerpt) return { text: "手边还没有能核对的正文，我先不替作者猜意思。" };
   const definition =
     term &&
     /^(?:[」』”’》\s，,]*)(?:指的是|指的就是|是指|意思是|就是指)/.test(
@@ -65,9 +65,9 @@ function evidence(room: Room, term?: string): Omit<Reply, "speaker"> {
   return {
     text: term
       ? definition
-        ? `作者在这句里直接解释了「${term}」。我们先按这篇的意思读，不把它当成通用定义。`
-        : `能核对的是下面这句。光凭这段，还分不清作者给「${term}」划了什么界线。`
-      : "先看这篇的原话。它说了什么，和我们从中想到什么，是两件事。",
+        ? `我帮你翻到了，作者就在这句里解释了「${term}」。咱们先按这篇的语境读，不硬套成放之四海的规矩。`
+        : `能核对的是下面这句——光凭这一段，还分不清作者给「${term}」划了什么界线，你没看漏。`
+      : "我把这篇的原话摊在下面了。作者写了什么、我们读完心里起了什么波澜，咱们分开看。",
     quoteRef: {
       sourceTag: `READ_${room.context.length - 1}`,
       sourceUrl: row.url,
@@ -83,17 +83,17 @@ function comments(room: Room): Omit<Reply, "speaker"> {
   const row = room.context.at(-1);
   if (row?.origin === "sample")
     return {
-      text: "这是编辑室试读，没有评论区。没听到读者怎么说，我就不替他们编一句。",
+      text: "我凑近看啦，这本试读册没带评论区——没听到真读者说话，我就不替大家编感受啦。",
     };
   const c = row && selectComment([row]);
   if (!row || !c)
     return {
-      text: "手边没有这篇可核对的读者评论。不能因为没有看到，就说大家都同意。",
+      text: "我刚探头看了一圈，手边没有这篇可核对的读者评论。没看见别人的声音，也不代表大家都这么想。",
     };
   return {
     text: c.contrast
-      ? "有位读者提了不同的经验。我把原话夹在下面，它不代表所有人。"
-      : "这是读者补充的一句，不是原作者的结论。",
+      ? "评论区里有位读者的经历不太一样，我把原话原封不动夹在下面，给你多一个视角作伴。"
+      : "我在评论区捡到一条读者补充，顺手摆上桌——这是读者的个人体验，不算原作者的结论。",
     quoteRef: {
       sourceTag: `READ_${room.context.length - 1}`,
       sourceUrl: row.url,
@@ -104,24 +104,24 @@ function comments(room: Room): Omit<Reply, "speaker"> {
   };
 }
 const cheers: Record<Speaker, string> = {
-  purr_cat: "我在你这边。窗边的椅子给你留着，想有人陪的时候就来坐。",
-  owl: "一次选择不能定义你。我支持你按自己的心意来，不用先证明一定会成功。",
-  shiba: "我相信你。照自己的步子来，我陪着你。",
-  kanshan: "这回听你的。我支持你做自己的选择，今天不用再给谁一个理由。",
+  purr_cat: "我一直站在你这边。窗边的软椅给你暖着，心里打鼓的时候随时回来靠一会儿。",
+  owl: "一次尝试不能把你整个人定住。我支持你顺着自己的心意走，不必先向谁证明一定万无一失。",
+  shiba: "我相信你，真的。不用跟谁比快慢，照着你自己的步子往前走，我就在旁边陪着你。",
+  kanshan: "这一回听你自己的。我支持你做这个决定，今天不用再向任何人交一份理由。",
 };
 const offers = {
-  ride: "晚了怎么回家是件实在的事。你愿意的话，咱们可以单独想个办法。",
-  asking: "听漏了还要再问一次，确实不容易开口。要不要我陪你练一句？",
-  budget: "钱不够和想不想做，是两件事。要不要一起看最先要付的那笔？",
-  time: "排不出时间不是没心思。要不要一起看看，哪段时间最不好挪？",
-  other: "你已经说到了最难的地方，不用再从头解释。我们可以在这里多坐一会儿。",
+  ride: "这么晚怎么回家确实让人惦记，真不是小题大做。你愿意的话，咱们可以单独想个稳当办法。",
+  asking: "听漏了还要再问一次，本来就挺不好意思开口的。要是你想，我可以先陪你练一句？",
+  budget: "手头紧和心里想不想做，本来就是两码事。要不要咱们一起先看清最开头要付的那一笔？",
+  time: "腾不出时间真不是你不上心，是日子已经塞得太满了。要不要一起看看，哪一小段最不好挪？",
+  other: "你已经把最卡心的那块说出来了，在这儿不用从头解释。咱们可以在窗边多坐一会儿。",
 };
 const steps = {
-  ride: "先挑一个要晚下班的日子，把那天的下班时间和末班车时间放在一起看。先只弄清这一天。",
-  asking: "先把没听明白的那一步说出来就好，比如：「刚才那一步，能再讲一遍吗？」",
-  budget: "先记下开始时必须付的那一笔。不必今天就算完所有开销。",
-  time: "先在明天的安排里圈出一段你能自己做主的时间，哪怕只有十分钟。",
-  other: "先挑一个你愿意试、随时能停的小动作。今天做到这一步就够了。",
+  ride: "先把最可能晚下班的那一天挑出来，把下班点和末班车时间并排写在一起。今天先只弄清这一天就好。",
+  asking: "先只把没听清的那一步轻轻说出来就好，比如：「刚才那一步，能再讲一遍吗？」",
+  budget: "先记下起步时躲不开的那一笔。今天不用把一整年的账都算完。",
+  time: "先在明天的日程里，替自己圈出一小段谁也抢不走的时间，哪怕只有十分钟。",
+  other: "先挑一件你心里不抵触、随时喊停也没关系的小动作。今天做到这儿就够了。",
 };
 export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Reply {
   const { need, willing, barrier } = turn.next,
@@ -135,14 +135,14 @@ export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Repl
     case "weigh":
       return line(
         willing === "yes"
-          ? "想做这件事是清楚的。咱们只看你还拿不准的那一处：你最想先弄清什么？"
-          : "先分开看：什么在吸引你，什么会让你付出代价？咱们从最在意的一头说起。",
+          ? "想试试这件事其实你心里已经很清楚了。咱们不摊大饼，只看你还拿不准的那一处：你最想先弄清什么？"
+          : "别把两种念头揉成一团，咱们轻轻分开看：哪一点在拉着你想去，哪一点又在让你心里发沉？从最在意的一头说起。",
       );
     case "fear":
       return line(
         willing === "yes"
-          ? "嗯，你是想试试的。想到真要迈出那一步，哪件事最让你心里打鼓？"
-          : "嗯，听起来有点让人发怵。哪一刻最让你紧张？",
+          ? "嗯，听得出来你是真想试试的。一想到真要迈出那一步，最让你心里打鼓的是哪一件事？"
+          : "嗯，换作谁走到这儿都会有点发怵。最让你绷紧神经的是哪一刻？",
       );
     case "obstacle": {
       const concern = correctedConcern(text);
@@ -155,11 +155,11 @@ export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Repl
     case "encourage": {
       const optional =
         barrier === "ride"
-          ? "晚上怎么回家，要是你想，咱们可以单独想办法。"
+          ? "晚上怎么回家这件事，只要你想，咱们随时可以单独慢慢想个稳妥办法。"
           : barrier === "budget"
-            ? "开销的事，等你想谈时我再陪你看。"
+            ? "开销的事不用现在扛着，等你想聊时我再陪你一笔一笔看。"
             : barrier === "time"
-              ? "时间怎么挪，等你想谈时咱们再看。"
+              ? "时间怎么腾出来，等你想聊时咱们再一块儿琢磨。"
               : "";
       return line(cheers[speaker] + optional);
     }
@@ -168,36 +168,36 @@ export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Repl
     case "rehearse":
       return line(
         barrier === "asking"
-          ? "我来当听的人。你可以试一句：「刚才那一步我没听清，能再说一遍吗？」"
-          : "好，我来听。你可以先试着把最想说的那一句说出来。",
+          ? "好，我坐这儿当那个听你说话的人。你可以试着先说一句：「刚才那一步我没听清，能再说一遍吗？」"
+          : "好，我在听，不打断你。你可以先把最想说出口的那一句，轻轻念一遍试试。",
       );
     case "listen":
       return line(
         turn.uncertain
-          ? "说不上来也没关系。可以就这么坐会儿，不用急着找原因。"
+          ? "说不上来太正常了，情绪本来就不一定有名字。就这么在窗边坐会儿，不用急着给它找理由。"
           : /累|疲惫|没力气/.test(text)
-            ? "听起来已经花了你好多力气。在这儿，不用再把话说得很周全。"
+            ? "听起来你已经撑了好久、花了不少力气。在这张桌边，不用把话说得多周全，靠一会儿就行。"
             : /选择|纠结|拿不定|犹豫/.test(text)
-              ? "嗯，两边都有让你放不下的地方。我在听，不催你选。"
-              : "好，你说，我听着。不用把它讲成一道等着解的题。",
+              ? "嗯，两边都挂着你在意的东西，当然不好舍。我就坐这儿听着，绝不催你下结论。"
+              : "好，你说，我就在这儿听着。不用把心里话整理成一道等着解的题。",
       );
     case "quiet":
       return line(
-        /晚安|睡/.test(text) ? "晚安。今天就聊到这儿。" : "好，先歇会儿。今天这句不用回。",
+        /晚安|睡/.test(text) ? "晚安，早点歇着。窗边的小灯明天还为你亮着，今天就聊到这儿。" : "好，去歇会儿吧，这句不用回。想说话时再推门进来。",
       );
     case "summary": {
       if (barrier === "ride")
-        return line("你在意的是晚了还能不能回家。这一点还没弄清，我们就先记到这里。");
+        return line("你最挂心的是晚了还能不能安稳回家。这一点还没踏实，咱们就先记到这儿，不急着往下压。");
       if (barrier === "asking")
-        return line("卡住你的，是没听清时怎么再问一遍。咱们先停在这儿，什么时候想试都可以。");
-      if (willing === "yes") return line("想试一试，是你自己说清楚的。余下的，不用今天都定下来。");
+        return line("卡住你的，是没听清时怎么再开口问一遍。咱们先稳稳停在这里，哪天想练了随时叫我。");
+      if (willing === "yes") return line("想试一试，是你自己听见的心意。剩下的细枝末节，不用逼着今天一口气定完。");
       return line(
         room.result?.controlCard && !room.conversation
           ? room.result.controlCard.oneLineTakeaway
-          : "我们可以先停在你刚才说到的地方。不必为了收尾，替你补一个结论。",
+          : "咱们就轻轻停在你刚才说到的地方。不用为了凑一个收尾，硬替你写下结论。",
       );
     }
     case "ack":
-      return line(/谢谢|嗯|好/.test(text) ? "嗯，我在。" : "我听着呢。你想从哪儿说起都行。");
+      return line(/谢谢|嗯|好/.test(text) ? "嗯，我一直在呢。" : "我坐这儿听着呢，不用打草稿，想到哪一句就从哪一句说起。");
   }
 }

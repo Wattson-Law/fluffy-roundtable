@@ -7,12 +7,14 @@ import walkingCat from "../../../assets/action-poses/v1/poses/ginger-cat-walking
 
 export function KanshanDock({
   count,
+  afterglow,
   onOpen,
   invited,
   onNote,
   onDismiss,
 }: {
   count: number;
+  afterglow?: boolean;
   onOpen: () => void;
   invited: boolean;
   onNote: () => void;
@@ -85,8 +87,13 @@ export function KanshanDock({
           </div>
         </section>
       )}
-      {count > 0 && !invited && (
-        <p className="dock-whisper" aria-hidden="true" onClick={wake}>刚记下 {count} 篇，想聊点我</p>
+      {!invited && (afterglow || count > 0) && (
+        <p className="dock-whisper" data-mood={afterglow ? "afterglow" : undefined} aria-hidden="true" onClick={wake}>
+          {afterglow ? "刚才那件小事，帮你夹进手账啦"
+            : count === 1 ? "刚记下 1 篇，想聊点我"
+            : count === 2 ? "已经陪你记下 2 篇啦，想歇会儿随时点我"
+            : `连着翻了 ${count} 篇，头有点涨就来窗边坐坐`}
+        </p>
       )}
       <button className="window-pet" data-waking={wakeFrame !== null} onClick={wake} aria-label="打开毛茸茸小屋">
         <img

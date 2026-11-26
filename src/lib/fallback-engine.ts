@@ -86,6 +86,13 @@ const LEAD_SENT = [
   /(知识星球|付费咨询)/,
 ];
 
+function titleCue(trail: ZhihuItem[]): string {
+  const title = (trail.at(-1)?.title ?? "").trim().replace(/\s+/g, " ").replace(/[？?！!。，,、\s]+$/u, "");
+  const cue = Array.from(title).slice(0, 18).join("").trimEnd();
+  // A quoted headline must not turn the cat's welcome into advice or a put-down.
+  return /不过|但是|你可以|建议你|应该先|你应该|你最好|你得先|你必须|不妨先|试着去|写得烂|写得差|毫无价值|没有价值|垃圾回答|质量差|剩下的都没问题|其他都没问题/.test(cue) ? "" : cue;
+}
+
 /** 规则生成四小只台词 */
 export function buildFallbackDialogues(
   trail: ZhihuItem[],
@@ -93,6 +100,7 @@ export function buildFallbackDialogues(
   mode: RoundtableMode,
 ): DialogueLine[] {
   const n = trail.length;
+  const cue = titleCue(trail);
   const lines: DialogueLine[] = [];
 
   /* 1. 呼噜猫：只接住情绪，零建议 */
@@ -100,9 +108,11 @@ export function buildFallbackDialogues(
     speaker: "purr_cat",
     mood: "warm",
     text:
-      mode === "topic_digest"
-        ? `你刚才那${CN[n] ?? n}篇我都跟着看了。有哪一句留在心里，我都愿意听。`
-        : `你刚才翻过的那${CN[n] ?? n}篇，我也看到了。一下子有那么多声音，没想清楚也没关系。`,
+      mode === "anti_anxiety"
+        ? `刚陪你翻完这${CN[n] ?? n}篇，满屏都是催着人往前赶的声音。先喘口气吧，椅子给你暖着，心里发紧也没关系。`
+        : mode === "decision_debate"
+          ? `${cue ? `你刚才在「${cue}」这${CN[n] ?? n}篇之间来回看，我都跟着读了。` : `你刚才翻过的那${CN[n] ?? n}篇，我都跟着看了。`}两边都有让你放不下的地方，一时拿不定主意很正常。`
+          : `你刚才那${CN[n] ?? n}篇我都跟着翻完了${cue ? `，尤其是「${cue}」` : ""}。有哪一句轻轻碰到了你，我都愿意坐这儿听。`,
   });
 
   /* 2. 猫头鹰：拆解原文，带逐字引用 */
@@ -120,8 +130,8 @@ export function buildFallbackDialogues(
       mood: "glasses",
       text:
         mode === "topic_digest"
-          ? `我把这几篇逐句对了一遍。${worst.j.verdict}先理清谁在讲事实、谁在带情绪，再往下看。`
-          : `我逐句核对过了。不是你看不懂，是它们没在回答你的问题。${worst.j.verdict}`,
+          ? `呼噜猫先听着，我帮你把这几篇的原句摊开对了一遍。${worst.j.verdict}把作者的原话和情绪分开看，心里会稳当很多。`
+          : `别怪自己看晕了，我把原句逐条对了一遍：不是你没看懂，是它们没在回答你的问题。${worst.j.verdict}`,
       quoteRef: excerpt
         ? {
             sourceTag: `READ_${idx}`,
@@ -142,7 +152,7 @@ export function buildFallbackDialogues(
     lines.push({
       speaker: "owl",
       mood: "glasses",
-      text: "再给你一个站外的坐标，省得只在社区情绪里打转。它不负责让你乐观，只负责让你别拿别人的情绪做决定。",
+      text: `顺手给你放一个站外的坐标在桌边，省得一直被帖子里的情绪牵着走。它不催你乐观，只帮你把参照系摆稳。`,
       quoteRef: {
         sourceTag: "EXT_0",
         excerpt: span,
@@ -162,40 +172,31 @@ export function buildFallbackDialogues(
   const roast: string[] = [];
   if (leadCount) roast.push("有的绕半天是为了卖课");
   if (ventCount) roast.push("有的光顾着喊难");
+  const comment = selectComment(trail);
+  const source = comment && trail[comment.index];
   lines.push({
     speaker: "shiba",
-    mood: "angry_protect",
-    text: roast.length
-      ? `好家伙！${roast.join("，")}，怪不得把你看懵了！别拉我，我这就去把真正走过这条路的人刨出来！`
-      : "我更想听听真走过这条路的人怎么说。让我看看有没有能跟原帖对照的经历。",
+    mood: comment || roast.length ? "angry_protect" : "calm",
+    text: comment
+      ? comment.contrast
+        ? `${roast.length ? `听完我就替你抱不平，${roast.join("，")}——` : "等等，"}我也去评论区蹲了一条不一样的声音，把原话端上来给你作伴；这是一种亲身经历，不算所有人的结论。`
+        : `我在评论区还翻到一条读者的补充，一起摆上桌给你多看一眼；这是读者自己的经历，不算作者的定论。`
+      : roast.length
+        ? `好家伙，${roast.join("，")}，怪不得把你看累了！我刚探头翻了一圈，这轮已读原帖没有返回可核对的精选评论，我不替别人硬编；这就去外面给你刨真走过路的人。`
+        : `别光闷头看这一边呀。我刚探头看了一圈，这轮已读原帖没有返回可核对的精选评论，我不替别人硬编；另外帮你找来的回答我单独摆在下面。`,
+    ...(comment && source ? { quoteRef: {
+      sourceTag: `READ_${comment.index}`,
+      sourceTitle: source.title,
+      sourceUrl: source.url,
+      excerpt: comment.excerpt,
+      reason: "原帖精选评论",
+    } } : {}),
   });
-
-  // A selected comment is a reader's experience, not an author's claim or a new source.
-  const comment = selectComment(trail);
-  if (comment) {
-    const t = trail[comment.index];
-    lines[lines.length - 1] = {
-      speaker: "shiba",
-      mood: "angry_protect",
-      text: comment.contrast
-        ? "有位读者在评论区提了不同的看法。我把原话翻出来；这是一种声音，不是所有人的结论。"
-        : "我在评论区翻到一条补充。把读者的声音也摆上桌，但不把评论当作作者的结论。",
-      quoteRef: {
-        sourceTag: `READ_${comment.index}`,
-        sourceTitle: t.title,
-        sourceUrl: t.url,
-        excerpt: comment.excerpt,
-        reason: "原帖精选评论",
-      },
-    };
-  } else {
-    lines[lines.length - 1] = { speaker: "shiba", mood: "calm", text: "这轮已读原帖没有返回可核对的精选评论。我不替读者编一种意见；另外找到的回答会单独列出。" };
-  }
   /* 3.5 呼噜猫按住柴犬，保留圆桌互动感 */
   lines.push({
     speaker: "purr_cat",
     mood: "happy",
-    text: "好啦好啦，毛都炸起来了～快把你刚刨出来的东西端上来给人家看看。",
+    text: `好啦好啦，护短护得尾巴都要翘起来了～快把你刚刨出来的东西端上来给人家看看。`,
   });
 
   return lines;
@@ -264,19 +265,17 @@ export function buildShibaDeliver(sources: CuratedSource[], searchWord: string):
     speaker: "shiba",
     mood: "happy",
     text: sources.length
-      ? `我换成「${searchWord}」重新搜了一遍，刨出这${CN[sources.length] ?? sources.length}篇，每篇我都标了凭什么不一样，点进去能直接看原帖！`
-      : `我换关键词翻了一圈，暂时没找到够格的同路人帖子，不给你硬凑。这轮先留空。`,
+      ? `我换着「${searchWord}」又去翻了一圈，替你挑出这${CN[sources.length] ?? sources.length}篇。每篇为什么值得多看两眼我都写好了，想看直接点原帖。`
+      : `我换关键词帮你在外面转了一圈，暂时没碰到真正贴你处境的同路人，宁可留空也不给你硬凑。`,
   };
 }
 
 export function buildKanshanClose(count: number, mode: RoundtableMode): DialogueLine {
   const n = CN[count] ?? String(count);
   const base =
-    count > 0 ? `上面这${n}篇大概率更贴近你今晚的处境，读完十来分钟。` : `今晚的线索先理到这儿。`;
+    count > 0 ? `上面这${n}篇离你今晚的处境更近一些，慢慢看也就十来分钟。` : `今晚的线索先替你理到这儿，剩下的不用急着一次想完。`;
   const tail =
-    mode === "decision_debate"
-      ? "不用急着今晚就定终身，先把下面这张卡拿走。"
-      : "不用急，看完随时回来找我们，我们一直都在这里。";
+    mode === "decision_debate" ? "不用逼自己今晚就定终身，先把下面这张小卡带在手边。" : "茶还温着，看完随时回来敲窗，我们四个都在。";
   return { speaker: "kanshan", mood: "calm", text: `${base}${tail}` };
 }
 
@@ -315,14 +314,14 @@ export function buildControlCard(
 
   const takeaway =
     mode === "anti_anxiety"
-      ? "你刚才的乱，来自这几篇本来就没在回答你的问题——不是你的理解力出了问题。"
+      ? "刚才心里发乱，是因为这几篇本来就没在回答你此刻的处境——不是你不够努力，也不是你没看懂。"
       : mode === "decision_debate"
-        ? "两边高赞各站一边，是因为他们的前提条件和你不同；先锁定你自己的约束，再选。"
-        : "这件事的争议主要在立场不同，而不是事实冲突；先把时间线理顺就清楚大半。";
+        ? "两边高赞吵得热火朝天，其实只是各人手里的前提不同；先守住你自己在意的那条底线，再往下选。"
+        : "热闹底下往往是立场不同，不是事实打架；把时间线摊平，心里就亮堂大半了。";
 
   const action = sources.length
-    ? `今晚只做一件事：挑上面第 1 篇读完，只记下作者交代的「起点和耗时」，不要记结论。`
-    : `今晚只做一件事：把你的处境写成一句具体的话，明天拿这句话去搜，而不是搜那个大而空的词。`;
+    ? "今晚只做一件小事：挑上面第 1 篇慢慢读完，只记下作者的「起点和耗时」，不用急着背结论。"
+    : "今晚只做一件小事：把你最卡住的那句话写成一行小字，明天照着它去找同路人，不去刷泛泛的大词。";
 
   return {
     oneLineTakeaway: takeaway,

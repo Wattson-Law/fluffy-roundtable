@@ -276,24 +276,24 @@ export function CabinModal({
                   <Feather size={13} /> 呼噜猫把椅子挪近了一点
                 </small>
                 <p>来啦，坐会儿。今天过得怎么样？</p>
-                <span>说自己的事也行，不用先带一篇文章。</span>
+                <span>不用先带一篇文章，心里挂着什么小事都可以慢慢说。</span>
               </div>
             ) : !started && room?.bookmark ? null : !started && room && article ? (
               <div className="gather-note">
                 {!(chat?.model && chat.preview) && (
                   <>
                     <small>
-                      <Feather size={13} /> 看山抄下这一句
+                      <Feather size={13} /> 看山替你抄下这一句
                     </small>
                     <p>
                       {leadSentence(room.context.at(-1)?.contentText ?? "", room.context.at(-1)?.title ?? "")}
                     </p>
                     <span>
                       {room.context.at(-1)?.origin === "sample"
-                        ? "本地试读，不发文章。"
+                        ? "本地试读，不外发文章；想聊随时开口。"
                         : r || loading
-                          ? "看山在整理这篇的材料。"
-                          : "选文章导读时，才提交本轮摘录。"}
+                          ? "看山正在翻这篇，茶先温着。"
+                          : "点开聊才会递上这段摘录，放心。"}
                     </span>
                   </>
                 )}
@@ -435,8 +435,8 @@ export function CabinModal({
                       {chat?.checking
                         ? "正在确认接话方式…"
                         : started
-                          ? "话头留给你，不着急回。"
-                          : "窗边有位置，随时开口。"}
+                          ? "话头留给你，慢慢想，不着急回。"
+                          : "窗边的椅子一直空着，想到哪句都可以开口。"}
                     </div>
                   )
                 )}
