@@ -66,7 +66,7 @@ def run(p, base, shots, live):
             button(p.locator(".sample-shelf"), title).click()
         else:
             p.goto(base + "/?sample=" + slug)
-        article = p.locator("article[data-read-index]").filter(has_text=title)
+        article = p.get_by_role("article", name=title, exact=True)
         expect(article.locator("[data-passage-text]")).to_be_visible()
         return article
 

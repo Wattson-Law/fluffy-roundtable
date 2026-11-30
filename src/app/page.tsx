@@ -459,7 +459,10 @@ export default function Home() {
             {publicExhibit && <a className="prototype-link" href="./roadshow.html">产品路演</a>}
           </div>
           {!question && <header className="community-title">
-            <h1>阅读广场</h1><p>看见想聊的那句？点右下角的刘看山。</p>
+            <h1>阅读广场</h1>
+            <div className="community-blurb"><p>看见想聊的那句？点右下角的刘看山。</p>
+              <button onClick={() => meet("purr_cat")}>认识四位伙伴 <ArrowUpRight size={13} /></button>
+            </div>
           </header>}
           <div className="reading-columns">
             <div className="reading-feed">

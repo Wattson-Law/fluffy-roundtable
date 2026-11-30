@@ -15,6 +15,8 @@
 .community-title { margin: 14px 0 18px; }
 .community-title h1 { color: #223f59; font: 650 clamp(27px, 3.1vw, 39px)/1.2 var(--serif); }
 .community-title p { margin-top: 7px; color: #5b6a76; font-size: 14px; }
+.community-blurb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
+.community-blurb button { display: inline-flex; align-items: center; gap: 3px; min-height: 28px; color: #436477; font-size: 12px; }
 .reading-columns { gap: clamp(16px, 2.3vw, 32px); }
 .community-feed { overflow: hidden; background: #fff; border: 1px solid #dce3e8; border-radius: 12px; }
 .community-feed .feed-heading { margin: 0; padding: 0 20px; border-bottom: 1px solid #e0e5e8; }

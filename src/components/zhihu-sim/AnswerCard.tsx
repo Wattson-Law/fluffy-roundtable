@@ -36,6 +36,7 @@ export function AnswerCard({
 
   return (
     <article
+      aria-label={item.title}
       data-read-index={index}
       data-recorded={recorded}
       className={`answer-paper zh-card rounded-lg p-4 transition ${

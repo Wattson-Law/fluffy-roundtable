@@ -36,7 +36,8 @@ def boot(browser, base, width, height, reduced=True):
     page = ctx.new_page()
     page.on("pageerror", lambda e: bad.append(str(e)))
     page.goto(base, wait_until="networkidle")
-    expect(page.get_by_text("先翻一页伴读手记")).to_be_visible()
+    expect(page.get_by_role("heading", name="阅读广场", exact=True)).to_be_visible()
+    expect(page.locator(".feed-heading small")).to_have_text("暂未连上书单")
     return ctx, page, bad, posts
 
 
@@ -252,6 +253,7 @@ def live_shape(browser, base):
         "**/api/zhihu/hot?*",
         lambda r: r.fulfill(
             json={
+                "degraded": False,
                 "items": [
                     {
                         "id": "test",

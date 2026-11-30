@@ -13,10 +13,11 @@ def journey(browser, base, folder, width, height):
         page.locator('img:visible').evaluate_all('imgs => Promise.all(imgs.map(i => i.decode()))')
         shot(page, folder, name)
     try:
-        expect(page.locator('.hero-voices li')).to_have_count(4)
+        expect(btn(page, '打开毛茸茸小屋')).to_be_visible()
         expect(btn(page, "两张书签，留下两种读法")).to_have_count(1)
         capture('01-home')
         btn(page, "认识四位伙伴").click()
+        expect(page.get_by_role('navigation', name='选择伙伴').get_by_role('button')).to_have_count(4)
         expect(page.locator('.guide-motto')).to_have_text('椅子给你暖好了，慢慢说。')
         capture('08-guide')
         btn(page, "关闭名册").click()
