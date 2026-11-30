@@ -48,9 +48,28 @@ jobs:
         with:
           path: dist/pages
 
-  deploy:
+  publishing-source:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      mode: ${{ steps.site.outputs.mode }}
+      url: ${{ steps.site.outputs.url }}
+    steps:
+      - id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" > "$RUNNER_TEMP/site.json"
+          jq -e '.build_type == "workflow" or (.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/")' "$RUNNER_TEMP/site.json" >/dev/null || { echo 'Refusing to change a different Pages publishing source.'; exit 1; }
+          echo "mode=$(jq -r .build_type "$RUNNER_TEMP/site.json")" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r .html_url "$RUNNER_TEMP/site.json")" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    if: needs.publishing-source.outputs.mode == 'workflow'
+    needs: publishing-source
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -63,3 +82,62 @@ jobs:
       - name: Deploy only the tested site to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
+
+  publish-branch:
+    if: needs.publishing-source.outputs.mode == 'legacy'
+    needs: publishing-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: artifact
+      - name: Update only our existing public snapshot (never force-push)
+        run: |
+          jq -e '.product == "fluffy-roundtable"' published/release.json >/dev/null
+          mkdir payload
+          tar -xf artifact/artifact.tar -C payload
+          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.revision == $sha and .workflowRun == $run' payload/release.json >/dev/null
+          touch payload/.nojekyll
+          rsync -a --delete --exclude='/.git' --exclude='/CNAME' payload/ published/
+          git -C published config user.name 'github-actions[bot]'
+          git -C published config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C published add -A
+          if ! git -C published diff --cached --quiet; then
+            git -C published commit -m "Publish verified roadshow ${GITHUB_SHA:0:7}"
+            git -C published push origin HEAD:gh-pages
+          fi
+      - name: Request the Pages build explicitly (bot pushes alone do not trigger one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+
+  verify-live:
+    needs: [publishing-source, deploy, publish-branch]
+    if: >-
+      always() && needs.publishing-source.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.publish-branch.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions: {}
+    steps:
+      - name: Check the audience URL serves this exact run, not a cached or older release
+        env:
+          SITE: ${{ needs.publishing-source.outputs.url }}
+        run: |
+          for attempt in {1..28}; do
+            if curl -fsSL --max-time 8 "${SITE%/}/release.json?run=$GITHUB_RUN_ID&attempt=$attempt" | jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '.revision == $sha and .workflowRun == $run' >/dev/null; then
+              echo "Live exhibit: $SITE" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 8
+          done
+          echo 'The visitor URL does not yet serve this run.' >&2; exit 1

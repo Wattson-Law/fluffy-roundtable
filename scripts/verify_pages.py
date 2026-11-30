@@ -51,12 +51,18 @@ def check(browser, base, width, shots):
     ctx.close(); print(f'{width}px: pitch -> original passage -> chat -> journal -> source after refresh; trial; no external/API requests')
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser(); ap.add_argument('--channel',default=None); ap.add_argument('--shots', type=Path); args=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument('--channel',default=None); ap.add_argument('--shots', type=Path); ap.add_argument('--base', help='Test the already published project URL instead of a local server'); args=ap.parse_args()
     if args.shots: args.shots.mkdir(parents=True,exist_ok=True)
-    with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Pages,directory=str(ROOT/'dist/pages'))) as server:
-        threading.Thread(target=server.serve_forever,daemon=True).start()
+    def run(base):
         with sync_playwright() as pw:
             b=pw.chromium.launch(channel=args.channel,headless=True)
-            for w in (1280,375): check(b,f'http://127.0.0.1:{server.server_port}'+PREFIX,w,args.shots)
-            b.close()
-        server.shutdown()
+            try:
+                for w in (1280,375): check(b,base.rstrip('/')+'/',w,args.shots)
+            finally: b.close()
+    if args.base:
+        run(args.base)
+    else:
+        with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Pages,directory=str(ROOT/'dist/pages'))) as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True); worker.start()
+            try: run(f'http://127.0.0.1:{server.server_port}'+PREFIX)
+            finally: server.shutdown(); worker.join()
