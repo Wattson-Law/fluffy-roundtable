@@ -146,7 +146,10 @@ test("pure support omits the page and earlier article-only answers even when the
   await ask(p, first, (m) => {
     const prompt = JSON.parse(m.at(-1).content);
     assert.equal(prompt.桌上原句, undefined);
-    assert.deepEqual(prompt.同桌近况, [...p.turns.slice(0, 2), p.turns.at(-1)]);
+    assert.deepEqual(prompt.同桌近况, [
+      ...p.turns.slice(0, 2),
+      { ...p.turns.at(-1), 本轮读者: true },
+    ]);
   });
   await ask({ ...p, mode: "handoff", turns: [...p.turns, first] }, { pass: true }, (m) => {
     const prompt = JSON.parse(m.at(-1).content);

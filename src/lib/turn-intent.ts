@@ -139,6 +139,7 @@ const cues: [Need, RegExp][] = [
 ];
 const negated =
   /(?:别(?:再|光|只)?|不(?:必|想|要|用|需要|是)(?:再|光|只)?|停止)(?:你们?|帮我|给我|替我|告诉我|跟我|我该|该|听|看|讲|说|只|继续|再|一味|急着|一直|做|分析|什么|让我)*(?:一点|点|个)?$/;
+const selfAskingHow = /我(?:们)?(?:现在|接下来)?(?:应该|可以|该|要|能)?$/;
 export function explicitNeed(parts: readonly string[]): Need | undefined {
   let chosen: Need | undefined;
   for (const piece of parts) {
@@ -146,7 +147,11 @@ export function explicitNeed(parts: readonly string[]): Need | undefined {
       hit: Need | undefined;
     for (const [need, pattern] of cues) {
       for (const m of piece.matchAll(new RegExp(pattern, "g"))) {
-        if (m.index! < at || (need !== "listen" && negated.test(piece.slice(0, m.index)))) continue;
+        const before = piece.slice(0, m.index);
+        if (m.index! < at || (need !== "listen" && negated.test(before))) continue;
+        // “怎么办” asks about a situation; on its own it doesn't say who wants advice.
+        // Leave that inference to the live conversation, not a list of third-person topics.
+        if (need === "act" && m[0].startsWith("怎么") && !selfAskingHow.test(before)) continue;
         at = m.index!;
         hit = need;
       }

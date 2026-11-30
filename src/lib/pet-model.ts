@@ -3,6 +3,12 @@ import { sentenceChoices } from "./bookmarks.ts";
 import { petMessages } from "./pet-personas.ts";
 import { planPetTurn, addsToTable, prescribesTask } from "./pet-turn-plan.ts";
 
+// Strip only a separate, trailing animal sound from ordinary chat, never a quoted source.
+const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
+  shiba: /(^|[。.!！?？…])\s*汪+[。.!！?？…~～]*$/u,
+  owl: /(^|[。.!！?？…])\s*咕{2,}[。.!！?？…~～]*$/u,
+};
+
 // The individual test credential must never follow an article-provider URL, a client URL or a redirect.
 export const PET_ENDPOINT = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
 export async function requestPetReply(
@@ -88,10 +94,12 @@ export async function requestPetReply(
       };
       return { speaker: obj.speaker, text: `${lead[speaker]}：「${ev}」` };
     }
-    if (typeof obj.text !== "string" || !obj.text.trim() || obj.text.trim().length > 240)
-      throw new Error("invalid_reply");
-    const text = obj.text.trim();
+    const raw = typeof obj.text === "string" ? obj.text.trim() : "";
+    if (!raw || raw.length > 240) throw new Error("invalid_reply");
+    const ending = detachedSignOff[speaker];
+    const text = ending ? raw.replace(ending, "$1") : raw;
     if (p.mode === "handoff" && !addsToTable(text, p.turns.at(-1)!.text, floor)) return null;
+    if (!text) throw new Error("invalid_reply");
     if (p.mode === "reader" && floor === "support" && prescribesTask(text))
       throw new Error("off_intent");
     return { speaker: obj.speaker, text };
