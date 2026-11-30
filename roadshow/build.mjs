@@ -47,6 +47,13 @@ const trial=unzipSync(kit,{filter:f=>f.name==='window-seat.html' && f.originalSi
 if(!trial || !strFromU8(trial.subarray(0,1600)).includes("connect-src 'none'")) throw Error('Missing the verified offline trial');
 await writeFile(out('trial/index.html'),trial); await writeFile(out('downloads/window-seat.zip'),kit);
 await writeFile(out('.nojekyll'),'');
+// Public provenance makes it possible to verify a specific release without account/API access.
+const sha=process.env.GITHUB_SHA ?? process.env.ROADSHOW_REVISION ?? 'local';
+const run=process.env.GITHUB_RUN_ID;
+await writeFile(out('release.json'),JSON.stringify({
+  product:'fluffy-roundtable', revision:/^[a-f0-9]{40}$/.test(sha)?sha:'local',
+  workflowRun:run && /^\d+$/.test(run) ? run : null,
+})+'\n');
 // Only replace this generated folder, never the repo, dist root, or the approved reader kit.
 const destination=path.resolve(dist,'pages');
 if(path.dirname(destination)!==dist || path.basename(destination)!=='pages') throw Error('Invalid output');

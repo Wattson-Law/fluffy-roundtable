@@ -29,6 +29,9 @@ test('public exhibit is explicitly local, cannot send chat, and ships no private
   for(const p of ['app/index.html','trial/index.html']) assert.match(await text(p), /connect-src 'none'/);
   const files = await readdir(site,{recursive:true});
   for (const f of files) assert.doesNotMatch(f, /(^|[\\/])(?:\.env(?:\.|$)|\.git(?:[\\/]|$)|api|node_modules|tmp)(?:[\\/]|$)|\.(?:log|map)$/i);
+  const release=JSON.parse(await text('release.json'));
+  assert.equal(release.product,'fluffy-roundtable');
+  assert.match(release.revision,/^(local|[a-f0-9]{40})$/);
   const js = await text('app/assets/room.js');
   assert.doesNotMatch(js, /token-plan\.cn-beijing|sk-(?:sp-)?[A-Za-z0-9._-]{20,}|QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY/);
 });
