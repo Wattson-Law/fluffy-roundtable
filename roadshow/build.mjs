@@ -24,7 +24,7 @@ const compiled = await build({
   alias:Object.fromEntries(['react','react-dom'].map(p=>[p,path.dirname(resolveHere.resolve(p+'/package.json'))])),
   bundle:true, minify:true, metafile:true, charset:'utf8', legalComments:'eof', target:'es2022',
   outdir:out('app/assets'),assetNames:'art/[hash]',publicPath:'./assets',
-  define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_ROADSHOW':'"1"'},
+  define:{'process.env.NODE_ENV':'"production"',__FLUFFY_PUBLIC_EXHIBIT__:'true'},
   plugins:[{name:'approved-art',setup(b){
     b.onResolve({filter:/\.(png|webp)$/}, a => a.namespace==='art-wrapper' ? {path:a.path,namespace:'art-file'} : {path:path.resolve(a.resolveDir,a.path),namespace:'art-wrapper'});
     b.onLoad({filter:/.*/,namespace:'art-wrapper'}, a => ({contents:`import url from ${JSON.stringify(a.path)}; export default {src:url}`,loader:'js'}));

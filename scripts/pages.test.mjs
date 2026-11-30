@@ -35,3 +35,16 @@ test('public exhibit is explicitly local, cannot send chat, and ships no private
   const js = await text('app/assets/room.js');
   assert.doesNotMatch(js, /token-plan\.cn-beijing|sk-(?:sp-)?[A-Za-z0-9._-]{20,}|QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY/);
 });
+
+// The same component graph is also built as the file:// reader trial, which has no Node global.
+test('the normal standalone client does not require process or silently enter exhibit mode', async () => {
+  const {build}=await import('esbuild');
+  const {runInNewContext}=await import('node:vm');
+  for(const exhibit of [false,true]) {
+    const r=await build({entryPoints:[path.join(root,'src/lib/public-exhibit.ts')],write:false,bundle:true,
+      format:'iife',globalName:'voice',platform:'browser', define:exhibit?{__FLUFFY_PUBLIC_EXHIBIT__:'true'}:{}});
+    const scope={}; runInNewContext(r.outputFiles[0].text,scope);
+    assert.equal(scope.voice.publicExhibit,exhibit);
+    assert.equal(scope.voice.readingHref('/?sample=test'),exhibit?'?sample=test':'/?sample=test');
+  }
+});
