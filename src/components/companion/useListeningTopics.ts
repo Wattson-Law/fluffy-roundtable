@@ -4,6 +4,8 @@ import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { HotItem } from "@/types";
 import { createListeningSession, type ListeningLine } from "@/lib/listening-topics";
 
+import { publicExhibit } from "@/lib/public-exhibit";
+
 type Options = {
   hot: readonly HotItem[];
   live: boolean;
@@ -24,6 +26,7 @@ export function useListeningTopics(options: Options) {
   const session = useMemo(() => {
     const instance = createListeningSession({
       getFeed: () => latest.current,
+      ...(publicExhibit && { request: async () => Response.json({ degraded: true, items: [] }) }),
       canSpeak: (): boolean =>
         roomKey !== null && mounted.current === instance && document.visibilityState === "visible",
       onLine: (line) => {

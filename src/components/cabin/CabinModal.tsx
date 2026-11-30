@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "@/lib/public-exhibit";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, MessageSquare, Feather, X } from "lucide-react";
@@ -315,7 +316,7 @@ export function CabinModal({
                   />
                 )}
                 {room.context.map((t) => (
-                  <a key={t.url} href={t.url} target="_blank" rel="noreferrer">
+                  <a key={t.url} href={readingHref(t.url)} target="_blank" rel="noreferrer">
                     {t.title} ↗
                   </a>
                 ))}

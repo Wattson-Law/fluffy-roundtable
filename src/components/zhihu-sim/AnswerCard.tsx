@@ -1,5 +1,6 @@
 "use client";
 
+import { readingHref } from "@/lib/public-exhibit";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, ExternalLink, MessageSquare, ShieldCheck } from "lucide-react";
 import { SelectablePassage } from "./SelectablePassage";
@@ -141,7 +142,7 @@ export function AnswerCard({
           </>
         )}
         <a
-          href={item.url}
+          href={readingHref(item.url)}
           onClick={() => onRead(item)}
           target="_blank"
           rel="noreferrer"

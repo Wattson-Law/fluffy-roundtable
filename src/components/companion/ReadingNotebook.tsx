@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "@/lib/public-exhibit";
 import { useState, type ReactNode } from "react";
 import { X, ExternalLink, Bell, BellOff, BookOpen } from "lucide-react";
 import { art } from "@/lib/art";
@@ -95,7 +96,7 @@ export function ReadingNotebook({
                       <h3>{t.title}</h3>
                       <p>@{t.author}</p>
                       <div>
-                        <a href={t.url} target="_blank" rel="noreferrer">
+                        <a href={readingHref(t.url)} target="_blank" rel="noreferrer">
                           {t.origin === "sample" ? "重读试读原文" : "重读原帖"}{" "}
                           <ExternalLink size={12} />
                         </a>

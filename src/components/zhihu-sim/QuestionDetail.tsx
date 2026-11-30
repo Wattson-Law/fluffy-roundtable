@@ -5,6 +5,8 @@ import { useReadingTracker } from "./useReadingTracker";
 import { AnswerCard } from "./AnswerCard";
 import type { PassageBookmark, ZhihuItem } from "@/types";
 
+import { publicExhibit } from "@/lib/public-exhibit";
+
 /** 问题详情：真实回答阅读流 */
 export function QuestionDetail({
   title,
@@ -36,7 +38,7 @@ export function QuestionDetail({
         onClick={onBack}
         className="mb-3 inline-flex items-center gap-1 text-[13px] text-zh-sub hover:text-zh-blue"
       >
-        <ArrowLeft size={14} /> 返回热榜
+        <ArrowLeft size={14} /> {publicExhibit ? "返回书架" : "返回热榜"}
       </button>
 
       <div className="zh-card mb-3 rounded-lg p-4">
@@ -58,7 +60,7 @@ export function QuestionDetail({
         </div>
       ) : items.length === 0 ? (
         <div className="zh-card rounded-lg p-8 text-center text-[13px] text-zh-sub">
-          这个问题暂时没搜到回答{degradedReason ? `（${degradedReason}）` : ""}， 换个关键词试试。
+          {publicExhibit ? "三篇试读里没有这句话。可以换个关键词，或返回书架挑一篇。" : `这个问题暂时没搜到回答${degradedReason ? `（${degradedReason}）` : ""}，换个关键词试试。`}
         </div>
       ) : (
         <div className="space-y-2.5" ref={list}>

@@ -332,7 +332,7 @@ test("journal round-trips warm quotes without losing old entries or admitting ma
 test("fallback dog stays protective without inventing comments and cat opens without advice", async () => {
   // Bundle the same server module without Next's server-only marker in Node's test runner.
   const { outputFiles } = buildSync({ entryPoints: ["src/lib/fallback-engine.ts"], bundle: true, write: false,
-    platform: "node", format: "esm", alias: { "server-only": "next/dist/compiled/server-only/empty.js" } });
+    platform: "node", format: "esm", alias: { "server-only": "./scripts/fixtures/server-only.mjs" } });
   const { buildFallbackDialogues } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
   for (const mode of ["anti_anxiety", "decision_debate", "topic_digest"]) {
     for (const contentText of ["只是一个周末。", "私信领取路线图。"]) {

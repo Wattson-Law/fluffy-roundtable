@@ -1,5 +1,6 @@
 "use client";
 
+import { readingHref } from "@/lib/public-exhibit";
 import { motion } from "framer-motion";
 import type { ReadingTrailItem, RoundtableRadar } from "@/types";
 
@@ -33,7 +34,7 @@ export function BigScreenTrail({
           {trail.map((t, i) => (
             <motion.a
               key={t.id || t.url}
-              href={t.url}
+              href={readingHref(t.url)}
               target="_blank"
               rel="noreferrer"
               initial={{ opacity: 0, y: 10 }}

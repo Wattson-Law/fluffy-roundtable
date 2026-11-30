@@ -1,0 +1,62 @@
+"""Exercise the actual assembled Pages artifact under a repository subpath, no mocked HTTP."""
+import argparse
+import functools
+import http.server
+import re
+import threading
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import expect, sync_playwright
+from verify_bookmarks import save_card
+
+ROOT = Path(__file__).resolve().parents[1]
+PREFIX = '/fluffy-roundtable/'
+class Pages(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if not self.path.startswith(PREFIX):
+            self.send_error(404); return
+        self.path = '/' + self.path[len(PREFIX):]; super().do_GET()
+    def log_message(self,*args): pass
+
+def check(browser, base, width, shots):
+    ctx = browser.new_context(viewport={'width':width,'height':830}, reduced_motion='reduce')
+    page = ctx.new_page(); errors=[]; bad=[]; requests=[]
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append((m.text,m.location)) if m.type=='error' else None)
+    ctx.on('request', lambda r: requests.append((r.method,r.url)))
+    ctx.on('response', lambda r: bad.append((r.status,r.url)) if r.status>=400 else None)
+    page.goto(base); expect(page.get_by_role('heading',level=1)).to_contain_text('来窗边坐坐')
+    page.locator('.scene img').last.wait_for(); page.evaluate('Promise.all([...document.images].filter(x=>!x.loading).map(x=>x.decode()))')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    if shots: page.screenshot(path=shots/f'pitch-{width}.png')
+    page.get_by_role('link', name='带一句话去圆桌').click()
+    article=page.locator('article[data-read-index]').first
+    article.get_by_role('button',name='逐句挑选',exact=True).click()
+    quote = '最后那张只有铅笔写的一行字：下次翻到这一页，我想记起哪一件事？'
+    article.get_by_role('button',name=quote,exact=True).click()
+    article.get_by_role('button',name='拿这句去圆桌').click()
+    room=page.get_by_role('dialog',name='毛茸茸小屋'); expect(room.locator('.bookmark-ticket q')).to_have_text(quote)
+    box=room.get_by_role('textbox',name='我也说一句'); box.fill('猫猫，我现在只想有人听。'); room.get_by_role('button',name='发送消息').click()
+    expect(room.locator('.round-message[data-speaker="purr_cat"]').last).to_be_visible()
+    if shots: room.screenshot(path=shots/f'cabin-{width}.png')
+    save_card(page)
+    room.get_by_role('button',name='关闭小屋').click(); page.reload()
+    page.get_by_role('button',name=re.compile('^猫咖手账')).click(); page.get_by_role('button',name='回到原段').click()
+    expect(page.get_by_role('dialog',name='书签原段').locator('mark')).to_have_text(quote)
+    page.goto(base+'app/'); page.get_by_role('textbox',name='搜索试读文章').fill('笔记'); page.get_by_role('button',name='搜索',exact=True).click(); expect(page.locator('article[data-read-index]').first).to_be_visible()
+    source=page.locator('article[data-read-index] a').first.get_attribute('href'); assert source.startswith('?sample='),source
+    page.goto(base+'trial/'); expect(page.get_by_role('button',name=re.compile('开始试聊'))).to_be_visible()
+    assert not bad and not errors,(bad,errors)
+    assert all(m=='GET' and u.startswith(base) and '/api/' not in u for m,u in requests), [r for r in requests if r[0]!='GET' or not r[1].startswith(base) or '/api/' in r[1]]
+    ctx.close(); print(f'{width}px: pitch -> original passage -> chat -> journal -> source after refresh; trial; no external/API requests')
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser(); ap.add_argument('--channel',default=None); ap.add_argument('--shots', type=Path); args=ap.parse_args()
+    if args.shots: args.shots.mkdir(parents=True,exist_ok=True)
+    with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Pages,directory=str(ROOT/'dist/pages'))) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel=args.channel,headless=True)
+            for w in (1280,375): check(b,f'http://127.0.0.1:{server.server_port}'+PREFIX,w,args.shots)
+            b.close()
+        server.shutdown()

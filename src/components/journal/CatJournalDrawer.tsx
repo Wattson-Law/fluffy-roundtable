@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "@/lib/public-exhibit";
 import { X, BookHeart } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
 import type { JournalEntry, PassageBookmark } from "@/types";
@@ -64,7 +65,7 @@ export function CatJournalDrawer({
                 {e.bookmark && <BookmarkTicket mark={e.bookmark} onLocate={() => onLocate(e.bookmark!)} />}
                 <div className="source-list">
                   {e.sources.map((s, i) => (
-                    <a key={i} href={s.url} target="_blank" rel="noreferrer">
+                    <a key={i} href={readingHref(s.url)} target="_blank" rel="noreferrer">
                       {s.title} ↗
                     </a>
                   ))}

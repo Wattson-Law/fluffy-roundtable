@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "@/lib/public-exhibit";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, Bookmark, ExternalLink } from "lucide-react";
 import { locatePassage } from "@/lib/bookmarks";
@@ -80,7 +81,7 @@ export function PassageDialog({
             {located ? body.slice(offset + mark.excerpt.length) : mark.after}
           </div>
           {!mark.origin && (
-            <a href={mark.url} target="_blank" rel="noreferrer">
+            <a href={readingHref(mark.url)} target="_blank" rel="noreferrer">
               打开知乎原帖 <ExternalLink size={13} />
             </a>
           )}

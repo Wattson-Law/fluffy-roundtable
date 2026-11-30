@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "@/lib/public-exhibit";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { ExternalLink, MessageSquareText, Quote } from "lucide-react";
@@ -110,7 +111,7 @@ export function Evidence({ quote, onLocate }: { quote: QuoteRef; onLocate?: () =
       {label}
     </button>
   ) : (
-    <a className="evidence-card" href={quote.sourceUrl} target="_blank" rel="noreferrer">
+    <a className="evidence-card" href={readingHref(quote.sourceUrl)} target="_blank" rel="noreferrer">
       {label}
     </a>
   );
@@ -121,7 +122,7 @@ export function Sources({ sources }: { sources: CuratedSource[] }) {
     <div className="source-list">
       <small>柴犬找到的其他声音 · {sources.length} 篇</small>
       {sources.map((s) => (
-        <a href={s.url} key={s.url} target="_blank" rel="noreferrer">
+        <a href={readingHref(s.url)} key={s.url} target="_blank" rel="noreferrer">
           <strong>{s.title} ↗</strong>
           <span>
             @{s.author} · {s.why}

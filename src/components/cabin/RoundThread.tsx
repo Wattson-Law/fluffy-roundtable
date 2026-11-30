@@ -1,3 +1,4 @@
+import { readingHref } from "@/lib/public-exhibit";
 import { useEffect, useState, type ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import type { Speaker } from "@/types";
@@ -74,7 +75,7 @@ export function RoundThread({
               {url && (
                 <a
                   className="paper-link message-link"
-                  href={url}
+                  href={readingHref(url)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

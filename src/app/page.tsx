@@ -56,6 +56,7 @@ import { focusRound } from "@/lib/focused-round";
 import { PassageDialog } from "@/components/companion/PassageBookmark";
 import { readingForRoom } from "@/lib/table-reading";
 import { art } from "@/lib/art";
+import { publicExhibit } from "@/lib/public-exhibit";
 import { sampleItems, sampleRound } from "@/lib/reading-samples";
 import type {
   HotItem,
@@ -162,22 +163,25 @@ export default function Home() {
     window.addEventListener(STORE_EVENT, sync);
     window.addEventListener("storage", storage);
     const c = new AbortController();
-    void fetch("/api/zhihu/quota", { signal: c.signal })
-      .then((r) => r.json())
-      .then((j) => {
-        if (!c.signal.aborted && j.live) setQuotaNote(j.note ?? "");
-      })
-      .catch(() => {});
-    void fetch("/api/zhihu/hot?limit=30", { signal: c.signal })
-      .then((r) => r.json())
-      .then((j) => {
-        setHot(j.items ?? []);
-        setLive(j.degraded === false && !!j.items?.length);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!c.signal.aborted) setHotLoading(false);
-      });
+    if (publicExhibit) setHotLoading(false);
+    else {
+      void fetch("/api/zhihu/quota", { signal: c.signal })
+        .then((r) => r.json())
+        .then((j) => {
+          if (!c.signal.aborted && j.live) setQuotaNote(j.note ?? "");
+        })
+        .catch(() => {});
+      void fetch("/api/zhihu/hot?limit=30", { signal: c.signal })
+        .then((r) => r.json())
+        .then((j) => {
+          setHot(j.items ?? []);
+          setLive(j.degraded === false && !!j.items?.length);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!c.signal.aborted) setHotLoading(false);
+        });
+    }
     return () => {
       c.abort();
       answerReq.current?.abort();
@@ -209,6 +213,16 @@ export default function Home() {
     answerReq.current?.abort();
     const c = new AbortController();
     answerReq.current = c;
+    if (publicExhibit) {
+      const hits = sampleItems.filter((item) => (item.title + item.contentText).includes(title.trim()));
+      setQuestion(title);
+      setSample(true);
+      setAnswers(hits);
+      setReason(undefined);
+      setAnswersLoading(false);
+      window.scrollTo({ top: 0 });
+      return;
+    }
     setSample(false);
     setQuestion(title);
     setAnswers([]);
@@ -316,6 +330,10 @@ export default function Home() {
       });
       return;
     }
+    if (publicExhibit) {
+      setError("路演版只能讨论书架上的试读原文。");
+      return;
+    }
     reportReq.current?.abort();
     const c = new AbortController();
     reportReq.current = c;
@@ -391,6 +409,12 @@ export default function Home() {
   async function choose(c: { id: string; label: string }) {
     if (!room || choosing || room.committed) return;
     const t = room;
+    if (publicExhibit) {
+      if (t.result) updateBook((b) => acceptChoice(b, t.key, c.label,
+        { text: `那就把「${c.label}」记在这张卡上。`, microAction: t.result!.controlCard.microAction },
+        Date.now(), t.turns.at(-1)?.id));
+      return;
+    }
     chat.cancel();
     choiceReq.current?.abort();
     const controller = new AbortController();
@@ -475,8 +499,9 @@ export default function Home() {
         <main className="reading-main">
           <div className="shelf-breadcrumb">
             <Library size={14} /> 伴读书架 <i>/</i> {question ? "正在阅读" : "今日书页"}
+            {publicExhibit && <a className="prototype-link" href="../">← 路演首页</a>}
             {!question && (
-              <a className="prototype-link trial-invite" href="/trial">
+              <a className="prototype-link trial-invite" href={publicExhibit ? "../trial/" : "/trial"}>
                 <Feather size={14} /> 窗边试聊 →
               </a>
             )}
@@ -531,11 +556,11 @@ export default function Home() {
                   <div className="feed-heading">
                     <div>
                       <span className="kicker">ON THE SHELF</span>
-                      <h2>知乎热榜</h2>
+                      <h2>{publicExhibit ? "路演书架" : "知乎热榜"}</h2>
                     </div>
                     <small title={quotaNote || undefined}>
                       <i className={live ? "live" : ""} />
-                      {hotLoading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
+                      {publicExhibit ? "本地体验 · 不调用在线模型" : hotLoading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
                     </small>
                   </div>
                   {(hotLoading || hot.length > 0) && (
@@ -550,7 +575,7 @@ export default function Home() {
                       <div className="kicker">FROM OUR DESK · 本地试读</div>
                       <h3>先翻一页伴读手记</h3>
                       <p>
-                        知乎书单尚未连上。这三篇由伴读编辑室撰写，不是知乎回答；阅读、留便签和开圆桌都可以照常体验。
+                        {publicExhibit ? "任选一篇原创试读，展开正文，挑一句拿去圆桌。阅读与群聊留在本浏览器。" : "知乎书单尚未连上。这三篇由伴读编辑室撰写，不是知乎回答；阅读、留便签和开圆桌都可以照常体验。"}
                       </p>
                       {sampleItems.map((t, index) => (
                         <div className="sample-leaf" key={t.id}>

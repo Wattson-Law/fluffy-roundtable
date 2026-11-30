@@ -1,0 +1,54 @@
+import { mkdir, readFile, writeFile, copyFile, mkdtemp, rename, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { build } from 'esbuild';
+import postcss from 'postcss';
+import tailwind from 'tailwindcss';
+import prefix from 'autoprefixer';
+import { unzipSync, strFromU8 } from 'fflate';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const root = path.resolve(here, '..');
+process.chdir(root); // Tailwind globs and the same TS path aliases as the real app.
+const resolveHere = createRequire(import.meta.url);
+const dist = path.join(root,'dist');
+await mkdir(dist,{recursive:true});
+const stage = await mkdtemp(path.join(dist,'pages-stage-'));
+const out = p => path.join(stage,p);
+const src = p => path.join(root,p);
+for(const p of ['app/assets','trial','downloads','media']) await mkdir(out(p),{recursive:true});
+const compiled = await build({
+  absWorkingDir:root, nodePaths:[path.join(here,'node_modules')], entryPoints:{room:path.join(here,'room.tsx')},
+  // The launcher and the real component tree must use the same React even in a full dev checkout.
+  alias:Object.fromEntries(['react','react-dom'].map(p=>[p,path.dirname(resolveHere.resolve(p+'/package.json'))])),
+  bundle:true, minify:true, metafile:true, charset:'utf8', legalComments:'eof', target:'es2022',
+  outdir:out('app/assets'),assetNames:'art/[hash]',publicPath:'./assets',
+  define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_ROADSHOW':'"1"'},
+  plugins:[{name:'approved-art',setup(b){
+    b.onResolve({filter:/\.(png|webp)$/}, a => a.namespace==='art-wrapper' ? {path:a.path,namespace:'art-file'} : {path:path.resolve(a.resolveDir,a.path),namespace:'art-wrapper'});
+    b.onLoad({filter:/.*/,namespace:'art-wrapper'}, a => ({contents:`import url from ${JSON.stringify(a.path)}; export default {src:url}`,loader:'js'}));
+    b.onLoad({filter:/.*/,namespace:'art-file'}, async a=>({contents:await readFile(a.path),loader:'file'}));
+  }}],
+});
+if(Object.keys(compiled.metafile.inputs).some(p=>/(?:^|[/\\])(?:app[/\\]api|lib[/\\](?:llm|pet-model|zhihu[^/\\]*)\.ts)/.test(p))) throw Error('Server module in public build');
+const styleText=(await Promise.all(['globals.css','reading-room.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
+const {css}=await postcss([tailwind(src('tailwind.config.ts')),prefix]).process(styleText,{from:src('src/app/globals.css')});
+await writeFile(out('app/assets/base.css'),css);
+await writeFile(out('app/index.html'),`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"><link rel="icon" href="../media/fox.webp"><title>路演书架 · 毛茸茸圆桌</title><link rel="stylesheet" href="./assets/base.css"><link rel="stylesheet" href="./assets/room.css"><script defer src="./assets/room.js"></script></head><body class="font-sans antialiased"><div id="window-seat"></div><noscript>互动书架需要 JavaScript。<a href="../">返回路演首页</a>可以观看录屏或阅读手卡。</noscript></body></html>`);
+for(const p of ['index.html','presenter.html','roadshow.css']) await copyFile(path.join(here,p),out(p));
+const mediaHome='docs/visual-target-v6.1';
+const media={'room.webp':`${mediaHome}/source/assets/小屋/room.webp`,'table.webp':'assets/cabin-v2/round-table-watercolor.webp','cabin.png':`${mediaHome}/media/cabin.png`,'walkthrough.mp4':`${mediaHome}/media/walkthrough.mp4`};
+for(const pet of ['cat','owl','dog','fox']) media[`${pet}.webp`]=`${mediaHome}/source/assets/对话/${pet}0.webp`;
+for(const [dest,file] of Object.entries(media)) await copyFile(src(file),out('media/'+dest));
+// This separate anonymous trial is the already-reviewed, portable reader kit, served unchanged.
+const kit=await readFile(src('docs/reader-trial/window-seat.zip'));
+const trial=unzipSync(kit,{filter:f=>f.name==='window-seat.html' && f.originalSize < 20_000_000})['window-seat.html'];
+if(!trial || !strFromU8(trial.subarray(0,1600)).includes("connect-src 'none'")) throw Error('Missing the verified offline trial');
+await writeFile(out('trial/index.html'),trial); await writeFile(out('downloads/window-seat.zip'),kit);
+await writeFile(out('.nojekyll'),'');
+// Only replace this generated folder, never the repo, dist root, or the approved reader kit.
+const destination=path.resolve(dist,'pages');
+if(path.dirname(destination)!==dist || path.basename(destination)!=='pages') throw Error('Invalid output');
+await rm(destination,{recursive:true,force:true}); await rename(stage,destination);
+console.log('Published files ready in dist/pages: pitch, presenter, real app, trial, video and offline kit.');

@@ -8,6 +8,12 @@
 
 ---
 
+## 产品路演｜把第五席留给观众
+
+[路演首页](https://wattson-law.github.io/fluffy-roundtable/) · [从一篇试读开始](https://wattson-law.github.io/fluffy-roundtable/app/?sample=weekend-notebook) · [三分钟主讲手卡](https://wattson-law.github.io/fluffy-roundtable/presenter.html) · [发布状态](https://github.com/Wattson-Law/fluffy-roundtable/actions/workflows/pages.yml)
+
+不是把录屏当成产品：观众可以在正式书架组件里展开文章、逐句夹签、开屋打字、收卡并回看。公开路演使用原创试读和本地接话；实时知乎、DeepSeek 仍只在配置好的服务端演示。断网时可用[离线两桌试聊包](docs/reader-trial/window-seat.zip?raw=true)。[搭建与复验](roadshow/README.md)
+
 ## 产品总设计稿 v1.0｜先听懂，再接话
 
 [阅读总设计稿](docs/superpowers/specs/2026-11-24-intent-first-cabin-design.md) · [固定版本 `design-v1.0`](https://github.com/Wattson-Law/fluffy-roundtable/tree/design-v1.0)

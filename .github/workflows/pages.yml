@@ -1,0 +1,65 @@
+name: Publish product roadshow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roadshow-pages-${{ github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: roadshow/package-lock.json
+      - name: Install the public client toolchain (no provider accounts)
+        run: |
+          npm ci --prefix roadshow --no-audit --no-fund
+          ln -s roadshow/node_modules node_modules
+      - name: Verify companion behavior, build the site and check the public files
+        run: |
+          npm run test:companion
+          node roadshow/build.mjs
+          node --test scripts/pages.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Walk a visitor through the actual published files at two screen sizes
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          python scripts/verify_pages.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy only the tested site to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4

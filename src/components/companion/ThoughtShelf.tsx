@@ -1,4 +1,5 @@
 "use client";
+import { readingHref } from "../../lib/public-exhibit.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Room } from "../../lib/companion";
 import {
@@ -171,7 +172,7 @@ function ThoughtActions({
     <>
       <div className={styles.actions}>
         {thought.sourceUrl && (
-          <a href={thought.sourceUrl} target="_blank" rel="noopener noreferrer">
+          <a href={readingHref(thought.sourceUrl)} target="_blank" rel="noopener noreferrer">
             {thought.sourceUrl.startsWith("/") ? "回看本地试读" : "回看知乎原文"}（新窗口）
           </a>
         )}

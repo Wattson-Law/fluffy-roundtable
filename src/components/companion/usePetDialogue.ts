@@ -7,6 +7,8 @@ import { memoryRequest } from "@/lib/shared-memory";
 import { leavesReading } from "@/lib/turn-intent";
 import { getBook, updateBook } from "@/lib/storage";
 
+import { publicExhibit } from "@/lib/public-exhibit";
+
 const endpoint = "/api/roundtable/chat";
 const reasons: Record<string, string> = {
   busy: "同时开口的伙伴太多，这句没有排队，可以稍后再问",
@@ -39,6 +41,7 @@ export function usePetDialogue() {
     since = useRef(0);
   useEffect(() => {
     since.current = Date.now();
+    if (publicExhibit) { setChecking(false); return; }
     const c = new AbortController();
     void fetch(endpoint, {
       signal: AbortSignal.any([c.signal, AbortSignal.timeout(6000)]),
