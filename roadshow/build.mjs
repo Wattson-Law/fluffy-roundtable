@@ -23,7 +23,7 @@ const compiled = await build({
   // The launcher and the real component tree must use the same React even in a full dev checkout.
   alias:Object.fromEntries(['react','react-dom'].map(p=>[p,path.dirname(resolveHere.resolve(p+'/package.json'))])),
   bundle:true, minify:true, metafile:true, charset:'utf8', legalComments:'eof', target:'es2022',
-  outdir:out('app/assets'),assetNames:'art/[hash]',publicPath:'./assets',
+  outdir:out('app/assets'),assetNames:'art/[hash]',publicPath:'./app/assets',
   define:{'process.env.NODE_ENV':'"production"',__FLUFFY_PUBLIC_EXHIBIT__:'true'},
   plugins:[{name:'approved-art',setup(b){
     b.onResolve({filter:/\.(png|webp)$/}, a => a.namespace==='art-wrapper' ? {path:a.path,namespace:'art-file'} : {path:path.resolve(a.resolveDir,a.path),namespace:'art-wrapper'});
@@ -32,11 +32,17 @@ const compiled = await build({
   }}],
 });
 if(Object.keys(compiled.metafile.inputs).some(p=>/(?:^|[/\\])(?:app[/\\]api|lib[/\\](?:llm|pet-model|zhihu[^/\\]*)\.ts)/.test(p))) throw Error('Server module in public build');
-const styleText=(await Promise.all(['globals.css','reading-room.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
+const styleText=(await Promise.all(['globals.css','reading-room.css','community-feed.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
 const {css}=await postcss([tailwind(src('tailwind.config.ts')),prefix]).process(styleText,{from:src('src/app/globals.css')});
 await writeFile(out('app/assets/base.css'),css);
-await writeFile(out('app/index.html'),`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"><link rel="icon" href="../media/fox.webp"><title>路演书架 · 毛茸茸圆桌</title><link rel="stylesheet" href="./assets/base.css"><link rel="stylesheet" href="./assets/room.css"><script defer src="./assets/room.js"></script></head><body class="font-sans antialiased"><div id="window-seat"></div><noscript>互动书架需要 JavaScript。<a href="../">返回路演首页</a>可以观看录屏或阅读手卡。</noscript></body></html>`);
-for(const p of ['index.html','presenter.html','roadshow.css']) await copyFile(path.join(here,p),out(p));
+const policy = `default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
+const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">`;
+await writeFile(out('index.html'),`<!doctype html><html lang="zh-CN"><head>${head}<link rel="icon" href="./media/fox.webp"><meta name="description" content="在模拟知乎阅读文章，从右下角打开刘看山，和伙伴聊聊，留下自己的近况。"><title>模拟知乎 · 看山伴读与毛茸茸圆桌</title><link rel="stylesheet" href="./app/assets/base.css"><link rel="stylesheet" href="./app/assets/room.css"><script defer src="./app/assets/room.js"></script></head><body class="font-sans antialiased"><div id="window-seat"></div><noscript>阅读与互动需要 JavaScript。<a href="./roadshow.html">查看产品路演</a>也能观看演示影片。</noscript></body></html>`);
+// Preserve older /app/?sample=... bookmarks on project Pages and custom domains, without a second store or app.
+await writeFile(out('app/index.html'),`<!doctype html><html lang="zh-CN"><head>${head}<link rel="icon" href="../media/fox.webp"><title>前往阅读广场</title><script defer src="./legacy-entry.js"></script></head><body><a href="../">进入模拟知乎首页</a></body></html>`);
+await writeFile(out('app/legacy-entry.js'),`const home = new URL('../', location.href); home.search = location.search; home.hash = location.hash; location.replace(home);`);
+await copyFile(path.join(here,'index.html'),out('roadshow.html'));
+for(const p of ['presenter.html','roadshow.css']) await copyFile(path.join(here,p),out(p));
 const mediaHome='docs/visual-target-v6.1';
 const media={'room.webp':`${mediaHome}/source/assets/小屋/room.webp`,'table.webp':'assets/cabin-v2/round-table-watercolor.webp','cabin.png':`${mediaHome}/media/cabin.png`,'walkthrough.mp4':`${mediaHome}/media/walkthrough.mp4`};
 for(const pet of ['cat','owl','dog','fox']) media[`${pet}.webp`]=`${mediaHome}/source/assets/对话/${pet}0.webp`;

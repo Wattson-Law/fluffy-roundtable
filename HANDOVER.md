@@ -1,6 +1,6 @@
 # 毛茸茸圆桌 · 工作交接文档
 
-> **路演发布补记（2026-11-30）**：[观众入口](https://wattson-law.github.io/fluffy-roundtable/) · [主讲手卡](roadshow/presenter.html) · [发布与复验](roadshow/README.md)。GitHub Pages 发布的是正式书架的静态路演版；下面所说的“非公网部署”仍适用于实时知乎和私人模型服务。真人反馈仍待收集。
+> **完整产品入口（2026-11-30）**：[模拟知乎](https://wattson-law.github.io/fluffy-roundtable/)是阅读信息流、桌宠小屋和本机伴读档案；[产品路演](https://wattson-law.github.io/fluffy-roundtable/roadshow.html)退为次入口。`npm run dev:reading` 在本机同一界面接原有知乎服务和已配置的个人测试模型。公开 Pages 不持有密钥，不提供云端模型或跨设备同步。两种演示的[启动与验收](roadshow/README.md)。
 
 > **最近交接**：2026-11-26（下方 Phase 1 为历史记录）
 > **当前阶段**：同一个知乎伴读首页已接通本次阅读、四位伙伴、可纠正的跨次记忆、短念头和公共旁听。可交给读者试用，非公网部署；五位真人反馈仍待收集。

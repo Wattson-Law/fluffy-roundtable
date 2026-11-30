@@ -1,0 +1,62 @@
+/* Keep the information feed recognisable as a simulated Q&A site. Only the cabin uses
+   the illustrated paper palette; the reader can always get back to the same page. */
+.reading-app { background: #f4f6f8; }
+.reading-mast { background: #fffffff5; border-color: #e3e8eb; }
+.mast-brand { gap: 8px; font-family: inherit; letter-spacing: normal; }
+.mast-brand b { color: #1769bc; font: 670 27px/1.1 var(--serif); }
+.mast-brand small { border: 1px solid #cbd8e6; border-radius: 4px; padding: 3px 5px; color: #45647e; font: 500 11px/1.1 system-ui,sans-serif; }
+.mast-search { background: #f3f5f7; border-color: #dbe1e5; }
+.mast-search button { background: #e5effa; color: #195c99; }
+.reading-mast nav button { color: #344e65; }
+.reading-mast nav span { color: #395366; background: #edf1f5; }
+.reading-main { max-width: 1140px; padding-top: 18px; }
+.community-path { color: #697782; }
+.community-path a { margin-left: auto; min-height: 32px; padding-inline: 6px; }
+.community-title { margin: 14px 0 18px; }
+.community-title h1 { color: #223f59; font: 650 clamp(27px, 3.1vw, 39px)/1.2 var(--serif); }
+.community-title p { margin-top: 7px; color: #5b6a76; font-size: 14px; }
+.reading-columns { gap: clamp(16px, 2.3vw, 32px); }
+.community-feed { overflow: hidden; background: #fff; border: 1px solid #dce3e8; border-radius: 12px; }
+.community-feed .feed-heading { margin: 0; padding: 0 20px; border-bottom: 1px solid #e0e5e8; }
+.stream-tabs { display: flex; gap: 19px; }
+.stream-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 15px 1px 12px; border-bottom: 3px solid transparent; font-size: 14px; color: #526274; }
+.stream-tabs button[aria-pressed="true"] { color: #145d9f; border-color: #3279ba; font-weight: 650; }
+.feed-source { margin: 0; padding: 10px 20px; background: #f7fafc; color: #526577; font-size: 12px; }
+.community-feed .editorial-stream { padding: 0; border: 0; border-radius: 0; background: #fff; }
+.community-story { padding: 16px 22px; border-top: 1px solid #e6eaed; }
+.community-story:hover { background: #fbfcfd; }
+.story-meta, .story-footer, .story-footer span, .story-footer button { display: flex; align-items: center; gap: 7px; }
+.story-meta { color: #60717c; font-size: 12px; }
+.story-meta i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.byline-dot { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #eaf1ea; color: #4d6b54; font: 600 12px var(--serif); }
+.community-story h2 { margin: 6px 0 4px; }
+.editorial-stream .community-story h2 button { display: block; width: auto; min-height: 32px; color: #203749; font-size: clamp(16px, 1.55vw, 20px); line-height: 1.45; font-weight: 650; }
+.community-story h2 button:hover { color: #1769ac; }
+.editorial-stream .community-story p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: 14px; line-height: 1.65; color: #50606d; }
+.story-footer { justify-content: space-between; margin-top: 6px; color: #657480; font-size: 12px; }
+.editorial-stream .story-footer button { width: auto; min-height: 32px; color: #296d9f; font-size: 12px; }
+.reading-side .side-block { background: #fff; border: 1px solid #dce3e8; border-radius: 11px; padding: 17px; }
+.reading-side .side-block h2 { font-size: 19px; }
+.profile-invite > small, .profile-heading > small { color: #667565; font-size: 11px; }
+.profile-heading { padding: 4px 0; }
+.profile-heading h3 { font: 600 22px/1.4 var(--serif); }
+.quoted-memory { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; border-left: 2px solid #82a386; color: #37503f; font-size: 12px; }
+.quoted-memory button { flex: none; text-decoration: underline; padding: 4px; }
+@media (max-width:760px) {
+  .reading-mast > div { gap: 6px 10px; }
+  .reading-mast nav { gap: 10px; }
+  .reading-main { padding-top: 10px; }
+  .community-title { margin: 8px 0 12px; }
+  .community-title p { font-size: 13px; }
+  .reading-columns { margin-top: 12px; }
+  .community-feed .feed-heading { padding-inline: 12px; }
+  .community-story, .feed-source { padding-inline: 14px; }
+}
+@media (max-width:400px) {
+  .mast-brand { gap: 4px; }
+  .mast-brand b { font-size: 23px; }
+  .reading-mast nav { gap: 9px; }
+  .reading-mast nav button { gap: 3px; }
+  .reading-mast nav svg { width: 14px; }
+  .stream-tabs { gap: 12px; }
+}

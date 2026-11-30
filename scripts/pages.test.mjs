@@ -8,25 +8,30 @@ const site = path.join(root, 'dist/pages');
 const text = (p) => readFile(path.join(site, p), 'utf8');
 const served = async (p) => assert.ok((await stat(path.join(site, p))).isFile(), p);
 
-test('audience can go from the pitch into the actual reading room, trial or offline backup, under a repo subpath', async () => {
+test('the project root mounts the reading product, with a separate pitch and backwards-compatible article links', async () => {
   const home = await text('index.html');
-  for (const p of ['app/', 'trial/', 'presenter.html', 'media/walkthrough.mp4', 'downloads/window-seat.zip']) assert.ok(home.includes(p), p);
-  for (const p of ['app/index.html', 'trial/index.html', 'presenter.html', 'media/walkthrough.mp4', 'downloads/window-seat.zip', '.nojekyll']) await served(p);
-  for (const p of ['index.html','app/index.html','presenter.html']) {
+  assert.match(home, /id="window-seat"/);
+  assert.match(home, /模拟知乎/);
+  const pitch = await text('roadshow.html');
+  for (const p of ['trial/', 'presenter.html', 'media/walkthrough.mp4', 'downloads/window-seat.zip']) assert.ok(pitch.includes(p), p);
+  const alias = await text('app/index.html');
+  assert.match(alias, /legacy-entry\.js/);
+  for (const p of ['index.html','app/index.html','roadshow.html','presenter.html']) {
     const html = await text(p);
     assert.doesNotMatch(html, /(?:href|src|poster)="\/(?!\/)/);
     assert.match(html, /lang="zh-CN"/);
-    for(const [,url] of html.matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
+    for (const [,url] of html.matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
       const dest = new URL(url, 'https://pages.invalid/project/'+p);
       if(dest.origin!=='https://pages.invalid') continue;
       assert.ok(dest.pathname.startsWith('/project/'), url);
       const file=decodeURIComponent(dest.pathname.slice(9)); await served(!file || file.endsWith('/') ? file+'index.html' : file);
     }
   }
+  await served('.nojekyll');
 });
 test('public exhibit is explicitly local, cannot send chat, and ships no private config, server code or logs', async () => {
-  assert.match(await text('index.html'), /不调用在线模型/);
-  for(const p of ['app/index.html','trial/index.html']) assert.match(await text(p), /connect-src 'none'/);
+  assert.match(await text('roadshow.html'), /不调用在线模型/);
+  for(const p of ['index.html','app/index.html','trial/index.html']) assert.match(await text(p), /connect-src 'none'/);
   const files = await readdir(site,{recursive:true});
   for (const f of files) assert.doesNotMatch(f, /(^|[\\/])(?:\.env(?:\.|$)|\.git(?:[\\/]|$)|api|node_modules|tmp)(?:[\\/]|$)|\.(?:log|map)$/i);
   const release=JSON.parse(await text('release.json'));

@@ -50,6 +50,7 @@ export function CabinModal({
   onOpenJournal,
   publicTopic,
   memorySlip,
+  quoteDraft,
 }: {
   room?: Room;
   draft: string;
@@ -64,6 +65,7 @@ export function CabinModal({
   onOpenJournal?: () => void;
   publicTopic?: string;
   memorySlip?: ReactNode;
+  quoteDraft?: { online: boolean; onRemove: () => void };
   chat?: {
     model: string | null;
     busy: boolean;
@@ -451,6 +453,10 @@ export function CabinModal({
                     {addressNotice}
                   </small>
                 )}
+                {quoteDraft && <div className="quoted-memory" role="status">
+                  <span>{quoteDraft.online ? "近况已放入草稿。按发送后，在线伙伴才会读到这句话。" : "近况已放入草稿。可以改写，发送前不会进入聊天。"}</span>
+                  <button type="button" onClick={quoteDraft.onRemove}>撤下</button>
+                </div>}
                 <form
                   className="chat-compose"
                   data-addressed={addressed}

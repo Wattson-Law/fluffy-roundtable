@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
-import { ArrowUpRight, BookOpen, Bookmark, Feather, Library } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bookmark, Library } from "lucide-react";
 import { CabinModal } from "@/components/cabin/CabinModal";
 import { KanshanDock } from "@/components/companion/KanshanDock";
 import { PartnerGuide } from "@/components/companion/PartnerGuide";
@@ -10,12 +10,13 @@ import { useListeningTopics } from "@/components/companion/useListeningTopics";
 import { ThoughtShelf } from "@/components/companion/ThoughtShelf";
 import { saveReaderThought, removeReaderThought, type ReaderThought } from "@/lib/reader-thoughts";
 import { MemoryShelf, MemorySlip } from "@/components/companion/MemoryShelf";
-import { editMemory, reviseMemory, type MemoryAction } from "@/lib/shared-memory";
+import { editMemory, reviseMemory, type MemoryAction, type SharedMemory } from "@/lib/shared-memory";
 import { ReadingNotebook } from "@/components/companion/ReadingNotebook";
 import { usePetDialogue } from "@/components/companion/usePetDialogue";
 import { useCatDelivery } from "@/components/companion/useCatDelivery";
 import { CatJournalDrawer } from "@/components/journal/CatJournalDrawer";
-import { HotFeedList } from "@/components/zhihu-sim/HotFeedList";
+import { useArticleView } from "@/components/zhihu-sim/useArticleView";
+import { CommunityFeed } from "@/components/zhihu-sim/CommunityFeed";
 import { QuestionDetail } from "@/components/zhihu-sim/QuestionDetail";
 import { TopSearchBar } from "@/components/zhihu-sim/TopSearchBar";
 import {
@@ -68,7 +69,7 @@ import type {
   ZhihuItem,
 } from "@/types";
 
-type Overlay = "cabin" | "shelf" | "journal" | "friends" | null;
+type Overlay = "cabin" | "shelf" | "profile" | "journal" | "friends" | null;
 function pickKeepsake(room: Room): JournalEntry["keepsake"] {
   for (const speaker of ["purr_cat", "shiba", "kanshan"] as const) {
     const personal = room.turns.findLast(
@@ -91,6 +92,7 @@ function clipKeepsake(raw: string) {
 }
 
 export default function Home() {
+  const [ready, setReady] = useState(false);
   const [justCommitted, setJustCommitted] = useState(false);
   const [viewing, setViewing] = useState<PassageBookmark | null>(null);
   const [partner, setPartner] = useState<Speaker>("purr_cat");
@@ -102,11 +104,8 @@ export default function Home() {
     [hotLoading, setHotLoading] = useState(true),
     [live, setLive] = useState(false);
   const [quotaNote, setQuotaNote] = useState("");
-  const [sample, setSample] = useState(false);
-  const [question, setQuestion] = useState<string | null>(null),
-    [answers, setAnswers] = useState<ZhihuItem[]>([]),
-    [answersLoading, setAnswersLoading] = useState(false),
-    [reason, setReason] = useState<string>();
+  const { sample, question, answers, answersLoading, reason, openQuestion, openSample, home } = useArticleView();
+  const [feedTab, setFeedTab] = useState<"hot" | "editors">(publicExhibit ? "editors" : "hot");
   const [history, setHistory] = useState<ReadingTrailItem[]>([]),
     [journal, setJournal] = useState<JournalEntry[]>([]),
     [book, setBook] = useState<Book>(emptyBook),
@@ -119,8 +118,9 @@ export default function Home() {
     [folding, setFolding] = useState(false),
     [error, setError] = useState<string | null>(null),
     [drafts, setDrafts] = useState<Record<string, string>>({});
-  const answerReq = useRef<AbortController | null>(null),
-    reportReq = useRef<AbortController | null>(null),
+  // A quoted memory is a reader-editable draft, never an attached profile or a saved transcript.
+  const [quoted, setQuoted] = useState<{ key: string; memory: SharedMemory; value: string } | null>(null);
+  const reportReq = useRef<AbortController | null>(null),
     choiceReq = useRef<AbortController | null>(null),
     guideOpening = useRef<AbortController | null>(null);
   const chat = usePetDialogue();
@@ -139,16 +139,13 @@ export default function Home() {
   useEffect(() => {
     if (thoughtEditing) pauseDesk();
   }, [thoughtEditing, pauseDesk]);
-  const draft = key ? (drafts[key] ?? "") : "";
+  function currentQuote(memories: Book["memories"]) {
+    return quoted && quoted.key === key && memories?.some(m => m.id === quoted.memory.id &&
+      m.sourceTurn === quoted.memory.sourceTurn && m.label === quoted.memory.label) ? quoted : null;
+  }
+  const quoteDraft = currentQuote(book.memories);
+  const draft = quoteDraft?.value ?? (key ? (drafts[key] ?? "") : "");
   useEffect(() => {
-    const entry = sampleItems.find(
-      (s) => s.id === new URLSearchParams(window.location.search).get("sample"),
-    );
-    if (entry) {
-      setQuestion(entry.title);
-      setAnswers([entry]);
-      setSample(true);
-    }
     function sync() {
       setHistory(getHistory());
       setRecentCount(getTrail().length);
@@ -160,6 +157,7 @@ export default function Home() {
       if (!e.key || STORAGE_KEYS.includes(e.key)) sync();
     }
     sync();
+    setReady(true); // The initial HTML is readable; do not offer buttons before their handlers are attached.
     window.addEventListener(STORE_EVENT, sync);
     window.addEventListener("storage", storage);
     const c = new AbortController();
@@ -184,7 +182,6 @@ export default function Home() {
     }
     return () => {
       c.abort();
-      answerReq.current?.abort();
       reportReq.current?.abort();
       choiceReq.current?.abort();
       window.removeEventListener(STORE_EVENT, sync);
@@ -200,6 +197,8 @@ export default function Home() {
       !!desk.topic ||
       overlay === "friends" ||
       overlay === "shelf" ||
+      overlay === "profile" ||
+      !!quoteDraft?.value.trim() ||
       overlay === "journal" ||
       (overlay === "cabin" &&
         (!room?.turns.length || loading || choosing || folding || chat.busy)) ||
@@ -209,56 +208,6 @@ export default function Home() {
     if (overlay === "cabin" && key && book.pending?.key === key)
       updateBook((b) => (b.pending?.key === key ? dismissNote(b) : b));
   }, [overlay, key, book.pending?.key]);
-  const openQuestion = useCallback(async (title: string) => {
-    answerReq.current?.abort();
-    const c = new AbortController();
-    answerReq.current = c;
-    if (publicExhibit) {
-      const hits = sampleItems.filter((item) => (item.title + item.contentText).includes(title.trim()));
-      setQuestion(title);
-      setSample(true);
-      setAnswers(hits);
-      setReason(undefined);
-      setAnswersLoading(false);
-      window.scrollTo({ top: 0 });
-      return;
-    }
-    setSample(false);
-    setQuestion(title);
-    setAnswers([]);
-    setReason(undefined);
-    setAnswersLoading(true);
-    window.scrollTo({ top: 0 });
-    try {
-      const res = await fetch(`/api/zhihu/search?q=${encodeURIComponent(title)}&count=10`, {
-        signal: c.signal,
-      });
-      const j = await res.json();
-      if (c.signal.aborted) return;
-      setAnswers(j.items ?? []);
-      if (!res.ok || j.degraded) setReason("检索暂时没有返回内容");
-    } catch {
-      if (!c.signal.aborted) setReason("连接暂时中断");
-    } finally {
-      if (!c.signal.aborted) setAnswersLoading(false);
-    }
-  }, []);
-  const home = () => {
-    answerReq.current?.abort();
-    setSample(false);
-    setQuestion(null);
-    if (location.search) window.history.replaceState(null, "", location.pathname);
-    window.scrollTo({ top: 0 });
-  };
-  function openSample(item: ZhihuItem) {
-    answerReq.current?.abort();
-    setQuestion(item.title);
-    setSample(true);
-    setAnswers([item]);
-    setReason(undefined);
-    setAnswersLoading(false);
-    window.scrollTo({ top: 0 });
-  }
   const read = useCallback(
     (item: ZhihuItem) => {
       setJustCommitted(false);
@@ -281,6 +230,11 @@ export default function Home() {
     const id = sessionRoomKey();
     openRoom([], id);
     setDrafts((prev) => ({ ...prev, [id]: thought.text }));
+  }
+  function discussMemory(memory: SharedMemory) {
+    const id = sessionRoomKey();
+    openRoom([], id);
+    setQuoted({ key: id, memory, value: `上次我提过「${memory.label}」。今天想接着聊聊。` });
   }
   function fromShelf(item: ReadingTrailItem) {
     openRoom([item], shelfArticleKey(item));
@@ -308,6 +262,7 @@ export default function Home() {
     setLoading(false);
   }
   function close() {
+    setQuoted(null);
     cancelRoomRequests();
     setOverlay(null);
     setError(null);
@@ -376,6 +331,7 @@ export default function Home() {
     }
   }
   function openRoom(context?: ReadingTrailItem[], resumeKey?: string, bookmark?: PassageBookmark) {
+    setQuoted(null);
     setJustCommitted(false);
     cancelRoomRequests();
     setError(null);
@@ -487,54 +443,24 @@ export default function Home() {
   }
   return (
     <MotionConfig reducedMotion="user">
-      <div className="reading-app">
+      <div className="reading-app" inert={!ready}>
         <TopSearchBar
           onSearch={openQuestion}
           onHome={home}
           onHistory={() => setOverlay("shelf")}
+          onProfile={() => setOverlay("profile")}
           onJournal={() => setOverlay("journal")}
           journalCount={journal.length}
           historyCount={history.length}
         />
         <main className="reading-main">
-          <div className="shelf-breadcrumb">
-            <Library size={14} /> 伴读书架 <i>/</i> {question ? "正在阅读" : "今日书页"}
-            {publicExhibit && <a className="prototype-link" href="../">← 路演首页</a>}
-            {!question && (
-              <a className="prototype-link trial-invite" href={publicExhibit ? "../trial/" : "/trial"}>
-                <Feather size={14} /> 窗边试聊 →
-              </a>
-            )}
+          <div className="shelf-breadcrumb community-path">
+            <Library size={14} /> 模拟知乎 <i>/</i> {question ? "正在阅读" : "首页"}
+            {publicExhibit && <a className="prototype-link" href="./roadshow.html">产品路演</a>}
           </div>
-          {!question && (
-            <section className="shelf-hero">
-              <div>
-                <div className="kicker">
-                  <i /> KANSHAN READING CLUB
-                </div>
-                <h1>
-                  看山伴读<span>，</span>
-                  <br className="mobile-break" />
-                  慢慢翻。
-                </h1>
-                <p>
-                  在这儿刷知乎。刷完心乱了，就来窗边问它们——
-                  <br className="desktop-break" />
-                  它亲眼看着你刚翻过哪些帖子，开口时不用从头解释。
-                </p>
-                <ul className="hero-voices" aria-label="四位伙伴的分工">
-                  <li data-speaker="purr_cat">呼噜猫 · 先接情绪</li>
-                  <li data-speaker="owl">猫头鹰 · 核对原句</li>
-                  <li data-speaker="shiba">护短柴犬 · 替你站边</li>
-                  <li data-speaker="kanshan">刘看山 · 递掌控卡</li>
-                </ul>
-                <button className="hero-imprint" onClick={() => meet("purr_cat")}>
-                  <Feather size={13} /> 认识四位伙伴 <ArrowUpRight size={12} />
-                </button>
-              </div>
-              <img src={art.reading} alt="红围巾的刘看山正捧着书阅读" />
-            </section>
-          )}
+          {!question && <header className="community-title">
+            <h1>阅读广场</h1><p>看见想聊的那句？点右下角的刘看山。</p>
+          </header>}
           <div className="reading-columns">
             <div className="reading-feed">
               {question ? (
@@ -552,42 +478,8 @@ export default function Home() {
                   degradedReason={reason}
                 />
               ) : (
-                <>
-                  <div className="feed-heading">
-                    <div>
-                      <span className="kicker">ON THE SHELF</span>
-                      <h2>{publicExhibit ? "路演书架" : "知乎热榜"}</h2>
-                    </div>
-                    <small title={quotaNote || undefined}>
-                      <i className={live ? "live" : ""} />
-                      {publicExhibit ? "本地体验 · 不调用在线模型" : hotLoading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
-                    </small>
-                  </div>
-                  {(hotLoading || hot.length > 0) && (
-                    <HotFeedList
-                      items={hot}
-                      loading={hotLoading}
-                      onOpen={(t) => void openQuestion(t.title)}
-                    />
-                  )}
-                  {!hotLoading && !live && (
-                    <section className="sample-shelf">
-                      <div className="kicker">FROM OUR DESK · 本地试读</div>
-                      <h3>先翻一页伴读手记</h3>
-                      <p>
-                        {publicExhibit ? "任选一篇原创试读，展开正文，挑一句拿去圆桌。阅读与群聊留在本浏览器。" : "知乎书单尚未连上。这三篇由伴读编辑室撰写，不是知乎回答；阅读、留便签和开圆桌都可以照常体验。"}
-                      </p>
-                      {sampleItems.map((t, index) => (
-                        <div className="sample-leaf" key={t.id}>
-                          <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                          <button onClick={() => openSample(t)}>
-                            {t.title}<ArrowUpRight size={14} aria-hidden="true" />
-                          </button>
-                        </div>
-                      ))}
-                    </section>
-                  )}
-                </>
+                <CommunityFeed tab={feedTab} onTab={setFeedTab} hot={hot} loading={hotLoading} live={live} quotaNote={quotaNote}
+                  readUrls={new Set(history.map(t => t.url))} onHot={t => void openQuestion(t.title)} onSample={openSample} />
               )}
             </div>
             <aside className="reading-side">
@@ -618,6 +510,11 @@ export default function Home() {
                   翻开阅读记录 <ArrowUpRight size={14} />
                 </button>
               </div>
+              <div className="side-block profile-invite">
+                <small>只在本浏览器</small><h2>伴读档案</h2>
+                <p>读过什么，归阅读记录。你和伙伴说过的重要近况，记在这里。</p>
+                <button className="text-link" onClick={() => setOverlay("profile")}>看看伙伴记得什么 <ArrowUpRight size={14} /></button>
+              </div>
               <div className="side-block roster">
                 <div className="kicker">AT THE TABLE</div>
                 <h2>窗边的四位伙伴</h2>
@@ -633,7 +530,7 @@ export default function Home() {
               </div>
               <a
                 className="prototype-link"
-                href="/previews/roundtable-v6.1/index.html"
+                href={publicExhibit ? "./roadshow.html#film" : "/previews/roundtable-v6.1/index.html"}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -701,7 +598,13 @@ export default function Home() {
               ) : null
             }
             draft={draft}
+            quoteDraft={quoteDraft ? { online: !!chat.model, onRemove: () => setQuoted(null) } : undefined}
             setDraft={(v) => {
+              if (quoteDraft) {
+                if (v) setQuoted({ ...quoteDraft, value: v });
+                else setQuoted(null);
+                return;
+              }
               if (key) setDrafts((d) => ({ ...d, [key]: v }));
             }}
             onClose={close}
@@ -717,6 +620,11 @@ export default function Home() {
               giveFloorToReader();
               setError(null);
               if (!key) return;
+              if (quoteDraft) {
+                // Re-check current storage at send time too (a different tab may have just erased it).
+                if (!currentQuote(getBook().memories)) { setQuoted(null); return; }
+                setQuoted(null);
+              }
               if (
                 desk.handleText(s, () => {
                   takePublicFloor();
@@ -762,8 +670,9 @@ export default function Home() {
             }}
           />
         )}
-        {overlay === "shelf" && (
+        {(overlay === "shelf" || overlay === "profile") && (
           <ReadingNotebook
+            initialTab={overlay === "profile" ? "memory" : "reading"}
             history={history}
             book={book}
             temporary={temporary}
@@ -782,6 +691,7 @@ export default function Home() {
               <MemoryShelf
                 book={book}
                 onAction={manageMemory}
+                onDiscuss={discussMemory}
                 onEdit={(id, value) => {
                   chat.changeScope();
                   updateBook((b) => reviseMemory(b, id, value, Date.now()));

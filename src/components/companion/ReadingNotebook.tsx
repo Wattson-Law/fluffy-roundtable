@@ -1,5 +1,5 @@
 "use client";
-import { readingHref } from "@/lib/public-exhibit";
+import { publicExhibit, readingHref } from "@/lib/public-exhibit";
 import { useState, type ReactNode } from "react";
 import { X, ExternalLink, Bell, BellOff, BookOpen } from "lucide-react";
 import { art } from "@/lib/art";
@@ -15,6 +15,7 @@ export const dateLabel = (n: number) =>
     hour12: false,
   }).format(n);
 export function ReadingNotebook({
+  initialTab = "reading",
   history,
   book,
   onOpen,
@@ -27,6 +28,7 @@ export function ReadingNotebook({
   memoryPanel,
   thoughtPanel,
 }: {
+  initialTab?: "memory" | "reading";
   history: ReadingTrailItem[];
   book: Book;
   onOpen: (item: ReadingTrailItem) => void;
@@ -40,7 +42,7 @@ export function ReadingNotebook({
   thoughtPanel?: ReactNode;
 }) {
   const [sure, setSure] = useState(false),
-    [tab, setTab] = useState<"reading" | "conversations" | "memory" | "thoughts">("reading");
+    [tab, setTab] = useState<"reading" | "conversations" | "memory" | "thoughts">(initialTab);
   const chats = book.threads
     .filter((t) => t.turns.length || t.bookmark)
     .sort((a, z) => z.touched - a.touched);
@@ -162,6 +164,8 @@ export function ReadingNotebook({
             <span>
               {temporary
                 ? "浏览器未能保存，仅本页有效。"
+                : publicExhibit
+                  ? "公开版在本浏览器保存与接话，不上传阅读记录、对话或档案。"
                 : onlineChat
                   ? "进屋先预览；放上桌后，需要原文时才带上所示标题和原句。书架、便签不随插话发送。"
                   : "私聊和便签留在本机；主动选真实文章导读或按句开桌，才提交导读摘录。"}

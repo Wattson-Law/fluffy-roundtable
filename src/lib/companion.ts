@@ -116,7 +116,7 @@ export function startThread(
       {
         key,
         ...(bookmark ? { bookmark } : {}),
-        title: bookmark?.title || item?.fromQuestion || item?.title || "窗边随聊",
+        title: bookmark?.title || item?.title || item?.fromQuestion || "窗边随聊",
         context: context.slice(-5),
         cursor: 0,
         turns: [],

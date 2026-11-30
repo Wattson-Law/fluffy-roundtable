@@ -1,10 +1,11 @@
 "use client";
-import { BookOpen, BookHeart, Search, History } from "lucide-react";
+import { UserRound, BookHeart, Search, History } from "lucide-react";
 import { useState } from "react";
 import { publicExhibit } from "@/lib/public-exhibit";
 export function TopSearchBar({
   onSearch,
   onHome,
+  onProfile,
   onJournal,
   onHistory,
   journalCount,
@@ -12,6 +13,7 @@ export function TopSearchBar({
 }: {
   onSearch: (q: string) => void;
   onHome: () => void;
+  onProfile: () => void;
   onJournal: () => void;
   onHistory: () => void;
   journalCount: number;
@@ -22,10 +24,7 @@ export function TopSearchBar({
     <header className="reading-mast">
       <div>
         <button className="mast-brand" onClick={onHome} aria-label="看山伴读首页">
-          <span>
-            <BookOpen size={20} />
-          </span>
-          看山伴读
+          <b>知乎</b><small>模拟站</small>
         </button>
         <form
           className="mast-search"
@@ -38,7 +37,7 @@ export function TopSearchBar({
           <Search size={15} />
           <input
             aria-label={publicExhibit ? "搜索试读文章" : "搜索知乎问题"}
-            placeholder={publicExhibit ? "在三篇试读里找一句" : "搜一篇想读的问题"}
+            placeholder={publicExhibit ? "搜索编辑室文章" : "搜一篇想读的问题"}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -53,6 +52,7 @@ export function TopSearchBar({
             <BookHeart size={16} />
             猫咖手账
           </button>
+          <button onClick={onProfile} aria-label="我的伴读档案"><UserRound size={16} />伴读档案</button>
         </nav>
       </div>
     </header>

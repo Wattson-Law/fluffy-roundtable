@@ -345,3 +345,8 @@ test("fallback dog stays protective without inventing comments and cat opens wit
     }
   }
 });
+
+test('the dock names the article actually read, not the search phrase leading to it', () => {
+  const row = {...item(3), fromQuestion:'读书笔记'};
+  assert.equal(startThread(emptyBook(),row.url,[row],at).threads[0].title,row.title);
+});

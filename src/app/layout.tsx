@@ -1,17 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./reading-room.css";
+import "./community-feed.css";
 
 export const metadata: Metadata = {
-  title: "毛茸茸圆桌 · 在这儿刷知乎。刷完乱了，就问它们。",
+  title: "模拟知乎 · 看山伴读与毛茸茸圆桌",
   description:
-    "它知道你刚才看了什么，也一直都在。四只小动物围着篝火，陪你把刚刷过的真实知乎帖子理清楚。",
+    "读一篇文章，从右下角打开刘看山。与四位伙伴共读、聊天，在本浏览器回看书签与亲口说过的近况。",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#faf9f3",
+  themeColor: "#f5f7fa",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

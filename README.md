@@ -8,11 +8,15 @@
 
 ---
 
-## 产品路演｜把第五席留给观众
+## 先用产品：模拟知乎 → 阅读 → 点右下角的看山
 
-[路演首页](https://wattson-law.github.io/fluffy-roundtable/) · [从一篇试读开始](https://wattson-law.github.io/fluffy-roundtable/app/?sample=weekend-notebook) · [三分钟主讲手卡](https://wattson-law.github.io/fluffy-roundtable/presenter.html) · [发布状态](https://github.com/Wattson-Law/fluffy-roundtable/actions/workflows/pages.yml)
+[进入模拟知乎首页](https://wattson-law.github.io/fluffy-roundtable/) · [读一篇求职文章](https://wattson-law.github.io/fluffy-roundtable/?sample=first-interview) · [路演简介与原版动画](https://wattson-law.github.io/fluffy-roundtable/roadshow.html) · [主讲手卡](https://wattson-law.github.io/fluffy-roundtable/presenter.html)
 
-不是把录屏当成产品：观众可以在正式书架组件里展开文章、逐句夹签、开屋打字、收卡并回看。公开路演使用原创试读和本地接话；实时知乎、DeepSeek 仍只在配置好的服务端演示。断网时可用[离线两桌试聊包](docs/reader-trial/window-seat.zip?raw=true)。[搭建与复验](roadshow/README.md)
+打开文章，展开或停留片刻，让看山记下这一篇；点右下角桌宠，或选一句原文带去圆桌。读过求职文章不会自动生成「求职焦虑」画像；如果读者自己谈起找工作的近况，下次回来可以问猫猫，也能在「伴读档案」更正、禁问、忘记或选一条接着聊。关页释放本次共读上下文，个人书架和明确留下的近况可以在同浏览器回看。
+
+<p><a href="docs/product-journey/feed-desktop.png"><img src="docs/product-journey/feed-desktop.png" alt="模拟知乎信息流；右下角是伏案写字的看山桌宠" width="520"></a> <a href="docs/product-journey/profile.png"><img src="docs/product-journey/profile.png" alt="伴读档案，使用虚构演示近况" width="160"></a></p>
+
+**两个入口不是两套产品。** 公开 Pages 复用正式首页、小屋、聊天与档案，在浏览器使用原创文章和本机接话；不冒充实时热榜或在线模型。**主讲人本机**用 `npm run dev:reading` 打开同一套界面，已配置时可用真实知乎和 DeepSeek。设置、发布与验证见[演示运行手册](roadshow/README.md)；[两桌匿名试聊 ZIP](docs/reader-trial/window-seat.zip?raw=true)是单独的断网备用。
 
 ## 产品总设计稿 v1.0｜先听懂，再接话
 

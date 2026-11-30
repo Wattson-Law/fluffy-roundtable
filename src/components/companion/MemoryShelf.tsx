@@ -11,9 +11,11 @@ export function MemoryShelf({
   book,
   onAction,
   onEdit,
+  onDiscuss,
 }: {
   book: Book;
   onAction: (id: string, op: MemoryAction) => void;
+  onDiscuss: (memory: SharedMemory) => void;
   onEdit: (id: string, label: string) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null),
@@ -22,14 +24,13 @@ export function MemoryShelf({
     muted = book.mutedMemoryTopics ?? [];
   return (
     <section className="memory-shelf" aria-label="伙伴记得的事">
-      <p className="muted">
-        四位伙伴共用这份本机小记。只记你亲口提过的近况，不从书架猜；不发给在线模型。不想自动记的事，也可以说「忘了这件事」。
-      </p>
+      <header className="profile-heading"><small>四位伙伴共享 · 仅在本浏览器</small><h3>我的伴读档案</h3></header>
+      <p className="muted">这里记的是你聊过的近况和陪伴偏好，不是性格标签。阅读记录不会变成这里的记忆，档案也不会自动发送给在线模型。</p>
       {!all.length && <p>这里还空着。愿意的话，可以说「帮我记住，我正在准备第一次读诗会」。</p>}
       {all.map((m) => (
         <article className="shelf-row memory-row" key={m.id}>
           <small>
-            {new Date(m.at).toLocaleDateString("zh-CN")} ·{" "}
+            {memoryTopicName(m.topic)} · {new Date(m.at).toLocaleDateString("zh-CN")} ·{" "}
             {muted.includes(m.id) ? "不会主动问" : "来自你自己说的话"}
           </small>
           {editing === m.id ? (
@@ -62,6 +63,7 @@ export function MemoryShelf({
             <>
               <h3>{m.label}</h3>
               <div>
+                <button onClick={() => onDiscuss(m)}>接着聊这件事</button>
                 <button
                   onClick={() => {
                     setDraft(m.label);

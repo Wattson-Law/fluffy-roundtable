@@ -8,13 +8,15 @@
  *  - 所有数据真实，不造假；失败时由上层降级为空列表 + 友好提示，绝不白屏（§5.3）
  */
 import "server-only";
+import { configuredZhihuCli, readLocalZhihu } from "./zhihu-local-reader";
 import { TTL, cached, normalizeQuery, setTtlMultiplier } from "./cache";
 import type { HotItem, QuotaState, ZhihuItem, ZhihuRawItem } from "@/types";
 
 const BASE = "https://developer.zhihu.com";
 const SECRET = process.env.ZHIHU_ACCESS_SECRET ?? "";
 
-export const zhihuConfigured = Boolean(SECRET);
+const localCli = configuredZhihuCli(process.env.NODE_ENV, process.env.ZHIHU_CLI_PATH);
+export const zhihuConfigured = Boolean(SECRET || localCli);
 
 export interface ApiResult<T> {
   data: T;
@@ -32,6 +34,7 @@ function headers(): HeadersInit {
 }
 
 async function get<T>(path: string, params: Record<string, string | number>): Promise<T> {
+  if (!SECRET && localCli) return (await readLocalZhihu(localCli, path, params)) as T;
   if (!SECRET) throw new Error("ZHIHU_ACCESS_SECRET 未配置");
   const qs = new URLSearchParams(
     Object.entries(params).map(([k, v]) => [k, String(v)]),

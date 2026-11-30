@@ -2,13 +2,13 @@ import type { CatBadgeTheme, DialogueLine, RoundtableMode, ReadingTrailItem, Rou
 
 /** Original, explicitly local reading material. No votes, scraped comments or external claims. */
 type Sheet = {
-  slug: string; title: string; paragraphs: string[]; quote: string; takeaway: string; action: string;
+  slug: string; category: string; title: string; paragraphs: string[]; quote: string; takeaway: string; action: string;
   mode: RoundtableMode; otherSlug: string; catBadgeTheme: CatBadgeTheme; catBadgeName: string;
   opening: string; evidence: string; dog: string; bridge?: string; close: string;
 };
 const sheets: Sheet[] = [
   {
-    slug: "weekend-notebook",
+    slug: "weekend-notebook", category: "阅读与写作",
     otherSlug: "two-bookmarks",
     mode: "topic_digest",
     catBadgeTheme: "compass_orange",
@@ -28,7 +28,7 @@ const sheets: Sheet[] = [
     action: "在纸角写下一个下次想翻回来的问题。",
   },
   {
-    slug: "two-bookmarks",
+    slug: "two-bookmarks", category: "阅读与写作",
     otherSlug: "weekend-notebook",
     mode: "topic_digest",
     catBadgeTheme: "compass_orange",
@@ -48,7 +48,7 @@ const sheets: Sheet[] = [
     action: "给一句想核对的话夹张书签，往前找一段背景。",
   },
   {
-    slug: "late-night-scroll",
+    slug: "late-night-scroll", category: "日常生活",
     otherSlug: "two-bookmarks",
     mode: "anti_anxiety",
     title: "凌晨一点刷完十篇「同龄人都在突破」，越看越慌怎么办？",
@@ -68,10 +68,27 @@ const sheets: Sheet[] = [
     bridge: "好啦好啦，别把尾巴都气蓬了～你看，人家心里那口气已经松下来一点了。",
     close: "别人的时间表听听就好，今晚不用急着追赶任何人。我把这件三分钟能做的小事写成卡片，要不要收进手账，由你拍板。",
   },
+  {
+    slug: "first-interview", category: "职场", otherSlug: "late-night-scroll", mode: "topic_digest",
+    title: "第一份工作的面试，要不要去试一试？",
+    paragraphs: [
+      "面试通知跳出来时，我先查了末班车。地图说，从那家公司走到车站要十二分钟。我把它记在纸上，又打开收藏夹，想看看别人怎么选第一份工作。",
+      "一篇说新人要挑能学东西的地方，另一篇说住得近比什么都重要。我来回翻了几遍，才发现他们回答的不是同一个问题。那十二分钟倒是真的，至于通常几点下班，我还没问过。",
+      "第二天我还是去了。面试快结束时，我问带我的那位同事：昨天你几点离开这里？我没有当场决定要不要来；那天想做的，只是把一个具体的问题问出口。",
+    ],
+    quote: "那天想做的，只是把一个具体的问题问出口。",
+    opening: "我也看到那张记着末班车的纸了。翻那么多经验帖，倒是这十二分钟最实在。",
+    evidence: "作者说的是自己去面试前的一次犹豫。文里没给出公司的下班时间，也没说最后接不接受这份工作。",
+    dog: "面试和答应入职，是两件事。我愿意陪你想想，见面时最想问清哪一件。",
+    close: "今天不必把后面的事也决定好。",
+    takeaway: "去问一个问题，不等于已经做了选择。", action: "如果你也有个问题没问过，先把它写在纸上。",
+    catBadgeTheme: "compass_orange", catBadgeName: "陪你等车的橘猫",
+  },
 ];
-export const sampleItems: ZhihuItem[] = sheets.map((s) => ({
+export const sampleItems: (ZhihuItem & { category: string })[] = sheets.map((s) => ({
   origin: "sample",
   id: s.slug,
+  category: s.category,
   url: `/?sample=${s.slug}`,
   title: s.title,
   contentText: s.paragraphs.join("\n\n"),

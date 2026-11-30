@@ -60,7 +60,7 @@ export function QuestionDetail({
         </div>
       ) : items.length === 0 ? (
         <div className="zh-card rounded-lg p-8 text-center text-[13px] text-zh-sub">
-          {publicExhibit ? "三篇试读里没有这句话。可以换个关键词，或返回书架挑一篇。" : `这个问题暂时没搜到回答${degradedReason ? `（${degradedReason}）` : ""}，换个关键词试试。`}
+          {publicExhibit ? "编辑室文章里没有这句话。可以换个关键词，或返回书架挑一篇。" : `这个问题暂时没搜到回答${degradedReason ? `（${degradedReason}）` : ""}，换个关键词试试。`}
         </div>
       ) : (
         <div className="space-y-2.5" ref={list}>

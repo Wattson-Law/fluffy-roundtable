@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 from verify_bookmarks import save_card
+from reading_journey import check_journey
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = '/fluffy-roundtable/'
@@ -25,11 +26,18 @@ def check(browser, base, width, shots):
     page.on('console', lambda m: errors.append((m.text,m.location)) if m.type=='error' else None)
     ctx.on('request', lambda r: requests.append((r.method,r.url)))
     ctx.on('response', lambda r: bad.append((r.status,r.url)) if r.status>=400 else None)
-    page.goto(base); expect(page.get_by_role('heading',level=1)).to_contain_text('来窗边坐坐')
-    page.locator('.scene img').last.wait_for(); page.evaluate('Promise.all([...document.images].filter(x=>!x.loading).map(x=>x.decode()))')
+    page.goto(base); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
+    expect(page.get_by_role('button', name='打开毛茸茸小屋')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    if shots: page.screenshot(path=shots/f'feed-{width}.png')
+    page.get_by_role('button',name='一页笔记，什么时候才算读完？',exact=True).click()
+    expect(page).to_have_url(base+'?sample=weekend-notebook'); page.reload()
+    expect(page.get_by_role('heading',level=1)).to_have_text('一页笔记，什么时候才算读完？')
+    page.go_back(); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
+    page.get_by_role('link',name='产品路演').click()
+    expect(page.get_by_role('heading',level=1)).to_contain_text('来窗边坐坐')
     if shots: page.screenshot(path=shots/f'pitch-{width}.png')
-    page.get_by_role('link', name='带一句话去圆桌').click()
+    page.get_by_role('link',name='带一句话去圆桌').click()
     article=page.locator('article[data-read-index]').first
     article.get_by_role('button',name='逐句挑选',exact=True).click()
     quote = '最后那张只有铅笔写的一行字：下次翻到这一页，我想记起哪一件事？'
@@ -43,12 +51,19 @@ def check(browser, base, width, shots):
     room.get_by_role('button',name='关闭小屋').click(); page.reload()
     page.get_by_role('button',name=re.compile('^猫咖手账')).click(); page.get_by_role('button',name='回到原段').click()
     expect(page.get_by_role('dialog',name='书签原段').locator('mark')).to_have_text(quote)
+    page.goto(base+'app/?sample=two-bookmarks'); expect(page.get_by_role('heading',level=1)).to_have_text('两张书签，留下两种读法'); expect(page).to_have_url(base+'?sample=two-bookmarks')
     page.goto(base+'app/'); page.get_by_role('textbox',name='搜索试读文章').fill('笔记'); page.get_by_role('button',name='搜索',exact=True).click(); expect(page.locator('article[data-read-index]').first).to_be_visible()
     source=page.locator('article[data-read-index] a').first.get_attribute('href'); assert source.startswith('?sample='),source
     page.goto(base+'trial/'); expect(page.get_by_role('button',name=re.compile('开始试聊'))).to_be_visible()
+    # Separate, fresh visitor with no seeded storage, sharing an origin only across their own tabs.
+    visitor = browser.new_context(viewport={'width':width,'height':830},reduced_motion='reduce')
+    visitor.on('request',lambda r: requests.append((r.method,r.url)))
+    visitor.on('response',lambda r: bad.append((r.status,r.url)) if r.status>=400 else None)
+    try: check_journey(visitor, base, shots=shots, width=width)
+    finally: visitor.close()
     assert not bad and not errors,(bad,errors)
     assert all(m=='GET' and u.startswith(base) and '/api/' not in u for m,u in requests), [r for r in requests if r[0]!='GET' or not r[1].startswith(base) or '/api/' in r[1]]
-    ctx.close(); print(f'{width}px: pitch -> original passage -> chat -> journal -> source after refresh; trial; no external/API requests')
+    ctx.close(); print(f'{width}px: product home and legacy links -> article -> chat -> journal -> source; separate pitch/trial; no external/API requests')
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(); ap.add_argument('--channel',default=None); ap.add_argument('--shots', type=Path); ap.add_argument('--base', help='Test the already published project URL instead of a local server'); args=ap.parse_args()
