@@ -33,7 +33,7 @@ export function QuestionDetail({
 }) {
   const { list, record } = useReadingTracker(items, readerActive && !loading, onRead);
   return (
-    <div>
+    <div className="reader-article">
       <button
         onClick={onBack}
         className="mb-3 inline-flex items-center gap-1 text-[13px] text-zh-sub hover:text-zh-blue"

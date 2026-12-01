@@ -74,7 +74,7 @@ export function AnswerCard({
         </div>
 
         {recorded && (
-          <span className="shrink-0 rounded-full bg-[#f6ebd0] px-2 py-0.5 text-[10px] text-[#7c5a26]">
+          <span className="recorded-badge shrink-0 rounded-full bg-[#f6ebd0] px-2 py-0.5 text-[10px] text-[#7c5a26]">
             看山已记下
           </span>
         )}
@@ -89,6 +89,7 @@ export function AnswerCard({
       {/* 真实回答正文 */}
       <SelectablePassage
         item={item}
+        onRead={() => onRead(item)}
         clamped={long && !expanded}
         onExpand={() => {
           setExpanded(true);

@@ -1,6 +1,6 @@
 "use client";
-import type { DiaryDay, JournalEntry, PetStamp, ReadingTrailItem, Speaker, ZhihuItem } from "@/types";
-import { isBookmark } from "./bookmarks.ts";
+import type { PassageBookmark, DiaryDay, JournalEntry, PetStamp, ReadingTrailItem, Speaker, ZhihuItem } from "@/types";
+import { bookmarkKey, isBookmark } from "./bookmarks.ts";
 import type { Book, Room } from "./companion.ts";
 import { normalizeMemories } from "./shared-memory.ts";
 import { validateReaderThoughts } from "./reader-thoughts.ts";
@@ -447,6 +447,7 @@ function normalizeDiaryDay(v: unknown): DiaryDay | null {
       : undefined;
   return {
     date: day.date,
+    ...(Array.isArray(day.clips) ? {clips: day.clips.filter(isBookmark).slice(-32)} : {}),
     updatedAt: Number.isFinite(day.updatedAt) ? Number(day.updatedAt) : Date.now(),
     ...(quote ? { quote } : {}),
     ...(sourceTitle ? { sourceTitle } : {}),
@@ -491,6 +492,11 @@ export function upsertTodayDiary(
     };
   saveDiaryDay(saved);
   return saved;
+}
+export function clipToToday(mark: PassageBookmark) {
+  const old = getTodayDiary()?.clips ?? [];
+  return upsertTodayDiary({ quote: mark.excerpt, sourceTitle: mark.title,
+    clips: [...old.filter(c => bookmarkKey(c) !== bookmarkKey(mark)), mark] });
 }
 export function getTodayDiary(): DiaryDay | undefined {
   const today = localDateKey();

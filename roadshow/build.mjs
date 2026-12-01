@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, copyFile, mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, cp, copyFile, mkdtemp, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -20,6 +20,7 @@ const stage = await mkdtemp(path.join(dist,'pages-stage-'));
 const out = p => path.join(stage,p);
 const src = p => path.join(root,p);
 for(const p of ['app/assets','trial','downloads','media']) await mkdir(out(p),{recursive:true});
+await cp(src('public/companions'), out('companions'), {recursive:true});
 const compiled = await build({
   absWorkingDir:root, nodePaths:[path.join(here,'node_modules')], entryPoints:{room:path.join(here,'room.tsx')},
   // The launcher and the real component tree must use the same React even in a full dev checkout.
@@ -34,7 +35,7 @@ const compiled = await build({
   }}],
 });
 if(Object.keys(compiled.metafile.inputs).some(p=>/(?:^|[/\\])(?:app[/\\]api|lib[/\\](?:llm|pet-model|zhihu[^/\\]*)\.ts)/.test(p))) throw Error('Server module in public build');
-const styleText=(await Promise.all(['globals.css','reading-room.css','community-feed.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
+const styleText=(await Promise.all(['globals.css','reading-room.css','community-feed.css','companions.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
 const {css}=await postcss([tailwind(src('tailwind.config.ts')),prefix]).process(styleText,{from:src('src/app/globals.css')});
 await writeFile(out('app/assets/base.css'),css);
 const policy = `default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;

@@ -39,7 +39,7 @@ export function HotFeedList({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="hot-reading-list space-y-2">
       {items.map((it, i) => (
         <motion.button
           key={it.id}

@@ -32,11 +32,13 @@ function Entrance({ settled }: { settled: boolean }) {
 const seats: Speaker[] = ["owl", "purr_cat", "kanshan", "shiba"];
 
 export function RoomScene({
+  alive,
   speaker,
   nudgedPet,
   settled,
   onAddress,
 }: {
+  alive: boolean;
   nudgedPet: Speaker | null;
   speaker?: Turn["speaker"];
   settled: boolean;
@@ -50,9 +52,11 @@ export function RoomScene({
       : `${names[speaker]} · 接话`;
   return (
     <div
-      className={`room-scene ${speaker ? "at-table" : "is-gathering"}`}
-      style={{ backgroundImage: `url("${art.room}")` }}
-      role={speaker ? "group" : "img"}
+      className={`room-scene ${alive ? "alive-stage" : ""} ${settled || speaker ? "at-table" : "is-gathering"}`}
+      style={{
+        backgroundImage: `url("${alive && (settled || speaker) ? art.afternoon : art.room}")`,
+      }}
+      role="group"
       aria-label={!speaker ? "看山在桌边，伙伴们来到小屋" : `四位伙伴同桌。${label}`}
     >
       <span className="scene-label" data-speaker={speaker ?? "gather"} aria-hidden="true">
@@ -60,7 +64,11 @@ export function RoomScene({
         {label}
       </span>
       <Entrance settled={settled || !!speaker || !!reduced} />
-      <div className="table-ensemble" inert={!speaker} aria-hidden={!speaker}>
+      <div
+        className="table-ensemble"
+        inert={!settled && !speaker}
+        aria-hidden={!settled && !speaker}
+      >
         {seats.map((pet) => (
           <button
             type="button"
@@ -78,6 +86,12 @@ export function RoomScene({
               <img className="pose-rest" src={art.resting[pet]} alt="" draggable={false} />
               <img className="pose-talk" src={art.portrait[pet]} alt="" draggable={false} />
             </span>
+            {alive && (
+              <span className="seat-name">
+                {names[pet]}
+                {speaker === pet && " · 正在说"}
+              </span>
+            )}
             <MessageSquareText
               className="seat-voice"
               size={21}
@@ -111,7 +125,12 @@ export function Evidence({ quote, onLocate }: { quote: QuoteRef; onLocate?: () =
       {label}
     </button>
   ) : (
-    <a className="evidence-card" href={readingHref(quote.sourceUrl)} target="_blank" rel="noreferrer">
+    <a
+      className="evidence-card"
+      href={readingHref(quote.sourceUrl)}
+      target="_blank"
+      rel="noreferrer"
+    >
       {label}
     </a>
   );

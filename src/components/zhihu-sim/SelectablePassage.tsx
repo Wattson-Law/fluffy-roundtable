@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { clipToToday } from "@/lib/storage";
 import { Bookmark, ArrowRight } from "lucide-react";
 import { clipPassage, MAX_QUOTE, sentenceChoices } from "@/lib/bookmarks";
 import type { PassageBookmark, ZhihuItem } from "@/types";
@@ -8,13 +9,17 @@ export function SelectablePassage({
   item,
   clamped,
   onExpand,
+  onRead,
   onClip,
 }: {
   item: ZhihuItem;
   clamped: boolean;
+  onRead: () => void;
   onExpand: () => void;
   onClip: (m: PassageBookmark) => void;
 }) {
+  const [pinned, setPinned] = useState<PassageBookmark | null>(null);
+  const [saved, setSaved] = useState("");
   const text = useRef<HTMLDivElement>(null),
     controls = useRef<HTMLDivElement>(null),
     id = useId();
@@ -88,12 +93,22 @@ export function SelectablePassage({
     setSelected(null);
     setChoice(null);
     setTooLong(false);
+    setPinned(mark);
     onClip(mark);
   }
+  const highlight = choice ?? pinned;
   return (
     <>
       <div ref={text} data-passage-text className={`zh-prose ${clamped ? "zh-clamp-4" : ""}`}>
-        {item.contentText}
+        {highlight ? (
+          <>
+            {item.contentText.slice(0, highlight.start)}
+            <mark>{highlight.excerpt}</mark>
+            {item.contentText.slice(highlight.start + highlight.excerpt.length)}
+          </>
+        ) : (
+          item.contentText
+        )}
       </div>
       {item.contentText.trim() && (
         <div className="sentence-tools" ref={controls}>
@@ -156,6 +171,16 @@ export function SelectablePassage({
               <q>{mark.excerpt}</q>
               <button onMouseDown={(e) => e.preventDefault()} onClick={take}>
                 拿这句去圆桌 <ArrowRight size={14} />
+              </button>
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onRead();
+                  clipToToday(mark);
+                  setSaved(`${mark.start}:${mark.excerpt}`);
+                }}
+              >
+                {saved === `${mark.start}:${mark.excerpt}` ? "已摘进手账 ✓" : "摘进手账"}
               </button>
             </div>
           )}

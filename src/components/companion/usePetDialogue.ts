@@ -1,6 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { settleSpeech, startSpeech, type Room, type SpeechStart } from "@/lib/companion";
+import { getDayPeriod, pickLivingDrama } from "@/lib/living-room-scripts";
+import { type Sticker, pickFallbackSticker } from "@/lib/sticker-pack";
+import { resolveVibe } from "@/lib/pet-rhythm";
+import {
+  changeRoom,
+  type Turn,
+  settleSpeech,
+  startSpeech,
+  type Room,
+  type SpeechStart,
+} from "@/lib/companion";
 import { canHandoff, isPet, packetForRoom, type PetPacket } from "@/lib/pet-dialogue";
 import { readingForRoom, sameReading, type TableReading } from "@/lib/table-reading";
 import { memoryRequest } from "@/lib/shared-memory";
@@ -43,7 +53,10 @@ export function usePetDialogue() {
     since = useRef(0);
   useEffect(() => {
     since.current = Date.now();
-    if (publicExhibit) { setChecking(false); return; }
+    if (publicExhibit) {
+      setChecking(false);
+      return;
+    }
     const c = new AbortController();
     void fetch(endpoint, {
       signal: AbortSignal.any([c.signal, AbortSignal.timeout(6000)]),
@@ -178,6 +191,48 @@ export function usePetDialogue() {
       void deliver(room, "reader", speech.anchor, speech.fallback);
     }
   }
+  function sendSticker(key: string, sticker: Sticker) {
+    cancel();
+    const now = Date.now();
+    updateBook((b) =>
+      changeRoom(b, key, (room) => {
+        const pet = (
+          { nuonuo: "purr_cat", yaoyao: "shiba", yuangu: "owl", kanshan: "kanshan" } as const
+        )[sticker.speaker];
+        const vibe = resolveVibe("", room.conversation?.need ?? "");
+        const drama = pickLivingDrama(getDayPeriod(), room.turns.length);
+        const line = drama.lines.find((t) => t.speaker === pet);
+        const id = `${key}:${now}:sticker`;
+        const additions: Turn[] = [
+          {
+            id,
+            speaker: "user",
+            at: now,
+            text: sticker.label,
+            sticker: sticker.id,
+            kind: "script",
+            via: "local",
+          },
+          {
+            id: id + ":pet",
+            speaker: pet,
+            at: now + 1,
+            kind: "script",
+            via: "local",
+            text:
+              vibe === "cozy"
+                ? "收到啦。你不用再说什么，我就在旁边。"
+                : (line?.text ?? "收到你的贴纸啦。"),
+            sticker:
+              vibe === "cozy"
+                ? pickFallbackSticker(pet, "listen").id
+                : (line?.sticker ?? pickFallbackSticker(pet, "cheer").id),
+          },
+        ];
+        return { ...room, touched: now, turns: [...room.turns, ...additions].slice(-72) };
+      }),
+    );
+  }
   function floorFor(room?: Room): "none" | "offer" | "reader" {
     const last = room?.turns.at(-1);
     if (
@@ -209,6 +264,7 @@ export function usePetDialogue() {
     changeScope,
     sharedFor,
     send,
+    sendSticker,
     floorFor,
     pass,
   };

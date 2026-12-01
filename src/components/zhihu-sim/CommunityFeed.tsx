@@ -1,13 +1,13 @@
 "use client";
-import { ArrowUpRight, BookOpen, Check, Radio } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { HotFeedList } from "./HotFeedList";
 import { editorialCatalog, publicExhibit } from "@/lib/public-exhibit";
 import { sampleItems } from "@/lib/reading-samples";
 import type { HotItem, ZhihuItem } from "@/types";
 
 /** The feed never records an impression as a read or derives an interest from its filter. */
-export function CommunityFeed({ tab, onTab, hot, loading, live, quotaNote, readUrls, onHot, onSample }: {
-  tab: "hot" | "editors"; onTab: (tab: "hot" | "editors") => void;
+export function CommunityFeed({ tab, hot, loading, live, quotaNote, readUrls, onHot, onSample }: {
+  tab: "hot" | "editors";
   hot: HotItem[]; loading: boolean; live: boolean; quotaNote: string; readUrls: Set<string>;
   onHot: (item: HotItem) => void; onSample: (item: ZhihuItem) => void;
 }) {
@@ -15,10 +15,7 @@ export function CommunityFeed({ tab, onTab, hot, loading, live, quotaNote, readU
   return (
     <section className="community-feed" aria-label="阅读信息流">
       <header className="feed-heading">
-        <div className="stream-tabs" aria-label="内容来源">
-          <button aria-pressed={tab === "editors"} onClick={() => onTab("editors")}><BookOpen size={15} />编辑推荐</button>
-          <button aria-pressed={tab === "hot"} onClick={() => onTab("hot")}><Radio size={15} />知乎热榜</button>
-        </div>
+        <b>{tab === "hot" ? "热榜书架" : "编辑室选读"}</b>
         <small title={quotaNote || undefined}><i className={live && tab === "hot" ? "live" : ""} />
           {publicExhibit ? "本机接话" : editorialCatalog || tab === "editors" ? "编辑室原创" : loading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
         </small>

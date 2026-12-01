@@ -2,17 +2,24 @@ import { readingHref } from "@/lib/public-exhibit";
 import { useEffect, useState, type ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import type { Speaker } from "@/types";
-import { art } from "@/lib/art";
+import { beatDelayMs, splitReplyBeats, type VibeMode } from "@/lib/pet-rhythm";
+import { STICKERS, pickFallbackSticker } from "@/lib/sticker-pack";
+import { playPetSound } from "@/lib/pet-sound";
+import { art, stickerArt } from "@/lib/art";
 import { names, type Turn } from "@/lib/companion";
 import { zhihuSource } from "@/lib/listening-topics";
 
 export function RoundThread({
   turns,
   labelLocal,
+  vibe,
+  alive,
   attachment,
   onAddress,
 }: {
   turns: Turn[];
+  vibe: VibeMode;
+  alive: boolean;
   labelLocal: boolean;
   onAddress: (pet: Speaker) => void;
   attachment: (turn: Turn) => ReactNode;
@@ -32,6 +39,24 @@ export function RoundThread({
     >
       {turns.map((t) => {
         const who = t.speaker;
+        const sticker =
+          alive &&
+          (t.sticker
+            ? STICKERS.find((s) => s.id === t.sticker)
+            : t.kind === "reply" && who !== "user"
+              ? pickFallbackSticker(who, vibe === "cozy" ? "listen" : "cheer")
+              : undefined);
+        const voice =
+          sticker &&
+          (
+            {
+              nuonuo: ["喵呜", "meow"],
+              yaoyao: ["汪呜", "bark"],
+              yuangu: ["咕咕", "coo"],
+              kanshan: ["轻茶", "tea"],
+            } as const
+          )[sticker.speaker];
+        const beats = !alive || who === "user" ? [t.text] : splitReplyBeats(t.text);
         const source =
           t.via === "model"
             ? "模型回复"
@@ -71,7 +96,33 @@ export function RoundThread({
                 {t.kind === "note" && <small>主动便签</small>}
                 {who !== "user" && source && <small className="voice-source">{source}</small>}
               </div>
-              <p className="message-bubble">{t.text}</p>
+              {(!sticker || who !== "user") && (
+                <div className="message-bubble beat-group">
+                  {beats.map((beat, i) => (
+                    <span
+                      key={i}
+                      className="reply-beat"
+                      style={{ animationDelay: `${beatDelayMs(i, vibe)}ms` }}
+                    >
+                      {beat}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {sticker && voice && (
+                <div className="sticker-message">
+                  <img src={stickerArt(sticker.id)} alt={sticker.label} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playPetSound(voice[1]);
+                      playPetSound("sticker_plop");
+                    }}
+                  >
+                    ♪ {voice[0]} · 啪嗒
+                  </button>
+                </div>
+              )}
               {url && (
                 <a
                   className="paper-link message-link"

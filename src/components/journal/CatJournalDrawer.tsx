@@ -1,8 +1,9 @@
 "use client";
 import { readingHref } from "@/lib/public-exhibit";
-import { X, BookHeart } from "lucide-react";
+import { DiaryWorkspace } from "./DiaryWorkspace";
+import { BookHeart } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
-import type { JournalEntry, PassageBookmark } from "@/types";
+import type { ReadingTrailItem, JournalEntry, PassageBookmark } from "@/types";
 import { names } from "@/lib/companion";
 import { art } from "@/lib/art";
 import { PaperDialog } from "@/components/companion/PaperDialog";
@@ -16,27 +17,25 @@ const badgeCats: Record<JournalEntry["catBadgeTheme"], string> = {
 
 export function CatJournalDrawer({
   onClose,
+  history,
   entries,
   onLocate,
 }: {
   onClose: () => void;
+  history: ReadingTrailItem[];
   entries: JournalEntry[];
   onLocate: (m: PassageBookmark) => void;
 }) {
   return (
-    <PaperDialog label="猫咖手账" className="shelf-dialog" onClose={onClose}>
-      <div className="shelf-content">
-        <header className="sheet-header">
-          <div>
-            <div className="kicker">THE CAT JOURNAL</div>
-            <h2>猫咖手账</h2>
-          </div>
-          <button className="icon-b" onClick={onClose} aria-label="关闭手账">
-            <X size={18} />
-          </button>
-        </header>
-        <div className="shelf-list drawer-page">
-          <p className="muted">{entries.length ? `已收录 ${entries.length} 张 · 每张都是你亲自拍板留下的小凭证。` : "只收下你亲自拍板的卡片。一起翻过的原帖和那天的暖话，都会悄悄夹在里面。"}</p>
+    <PaperDialog label="猫咖手账" className="shelf-dialog diary-dialog" onClose={onClose}>
+      <DiaryWorkspace entries={entries} history={history} onClose={onClose} onLocate={onLocate}>
+        <details className="saved-cards" open={entries.length > 0}>
+          <summary>已收好的掌控卡 · {entries.length}</summary>
+          <p className="muted">
+            {entries.length
+              ? `已收录 ${entries.length} 张 · 每张都是你亲自拍板留下的小凭证。`
+              : "只收下你亲自拍板的卡片。一起翻过的原帖和那天的暖话，都会悄悄夹在里面。"}
+          </p>
           {!entries.length ? (
             <div className="shelf-empty">
               <img src={art.sleeping} alt="睡着的糯糯" />
@@ -45,7 +44,12 @@ export function CatJournalDrawer({
           ) : (
             entries.map((e) => (
               <article key={e.id} className="decision-paper journal-entry">
-                <img className="journal-cat" src={badgeCats[e.catBadgeTheme]} alt="" aria-hidden="true" />
+                <img
+                  className="journal-cat"
+                  src={badgeCats[e.catBadgeTheme]}
+                  alt=""
+                  aria-hidden="true"
+                />
                 <small>
                   <BookHeart size={13} />
                   {dateLabel(e.createdAt)} · {e.catBadgeName}
@@ -62,7 +66,9 @@ export function CatJournalDrawer({
                     <p>「{e.keepsake.text}」</p>
                   </blockquote>
                 )}
-                {e.bookmark && <BookmarkTicket mark={e.bookmark} onLocate={() => onLocate(e.bookmark!)} />}
+                {e.bookmark && (
+                  <BookmarkTicket mark={e.bookmark} onLocate={() => onLocate(e.bookmark!)} />
+                )}
                 <div className="source-list">
                   {e.sources.map((s, i) => (
                     <a key={i} href={readingHref(s.url)} target="_blank" rel="noreferrer">
@@ -73,8 +79,8 @@ export function CatJournalDrawer({
               </article>
             ))
           )}
-        </div>
-      </div>
+        </details>
+      </DiaryWorkspace>
     </PaperDialog>
   );
 }

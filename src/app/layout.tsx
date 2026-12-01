@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./reading-room.css";
 import "./community-feed.css";
+import "./companions.css";
 
 export const metadata: Metadata = {
   title: "模拟知乎 · 看山伴读与毛茸茸圆桌",

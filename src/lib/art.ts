@@ -43,7 +43,13 @@ import sleeping from "../../assets/action-poses/v1/poses/ginger-cat-sleeping.png
 import thinking from "../../assets/action-poses/v1/poses/owl-thinking.png";
 import laughing from "../../assets/action-poses/v1/poses/shiba-laughing.png";
 import looking from "../../assets/action-poses/v1/poses/liukanshan-magnifier.png";
+import { publicExhibit } from "./public-exhibit";
+import type { StickerId } from "./sticker-pack";
+const companionBase = `${publicExhibit ? "." : ""}/companions`;
+export const stickerArt = (id: StickerId) => `${companionBase}/stickers/${id}.webp`;
 export const art = {
+  afternoon: `${companionBase}/afternoon-cabin-stage.webp`,
+  rainy: `${companionBase}/rainy-night-stage.webp`,
   room: room.src,
   shell: shell.src,
   table: table.src,

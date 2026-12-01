@@ -61,6 +61,7 @@ export type Turn = {
   quoteRef?: DialogueLine["quoteRef"];
   via?: "model" | "local" | "fallback";
   publicUrl?: string;
+  sticker?: import("./sticker-pack").StickerId;
 };
 export type Room = {
   memoryFocus?: string;

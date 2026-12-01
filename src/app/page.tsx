@@ -56,6 +56,7 @@ import { bookmarkKey, requestFocus } from "@/lib/bookmarks";
 import { focusRound } from "@/lib/focused-round";
 import { PassageDialog } from "@/components/companion/PassageBookmark";
 import { readingForRoom } from "@/lib/table-reading";
+import { localDateKey, getDiaryDays, upsertTodayDiary, clipToToday } from "@/lib/storage";
 import { art } from "@/lib/art";
 import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
 import { sampleItems, sampleRound } from "@/lib/reading-samples";
@@ -92,6 +93,8 @@ function clipKeepsake(raw: string) {
 }
 
 export default function Home() {
+  const [resting, setResting] = useState(false);
+  const [dayCount, setDayCount] = useState(0);
   const [ready, setReady] = useState(false);
   const [justCommitted, setJustCommitted] = useState(false);
   const [viewing, setViewing] = useState<PassageBookmark | null>(null);
@@ -147,6 +150,7 @@ export default function Home() {
   const draft = quoteDraft?.value ?? (key ? (drafts[key] ?? "") : "");
   useEffect(() => {
     function sync() {
+      setDayCount(getDiaryDays().length);
       setHistory(getHistory());
       setRecentCount(getTrail().length);
       setJournal(getJournal());
@@ -191,7 +195,7 @@ export default function Home() {
   useCatDelivery({
     activeKey: overlay === "cabin" ? key : null,
     busy:
-      !!viewing ||
+      resting || !!viewing ||
       thoughtEditing ||
       desk.searching ||
       !!desk.topic ||
@@ -441,16 +445,18 @@ export default function Home() {
       })),
     );
   }
+  const todayReads = history.filter(t => localDateKey(new Date(t.readAt)) === localDateKey());
   return (
     <MotionConfig reducedMotion="user">
       <div className="reading-app" inert={!ready}>
         <TopSearchBar
           onSearch={openQuestion}
+          tab={feedTab} onTab={tab => {home(); setFeedTab(tab);}}
           onHome={home}
           onHistory={() => setOverlay("shelf")}
           onProfile={() => setOverlay("profile")}
           onJournal={() => setOverlay("journal")}
-          journalCount={journal.length}
+          journalCount={journal.length + dayCount}
           historyCount={history.length}
         />
         <main className="reading-main">
@@ -485,7 +491,7 @@ export default function Home() {
                   degradedReason={reason}
                 />
               ) : (
-                <CommunityFeed tab={feedTab} onTab={setFeedTab} hot={hot} loading={hotLoading} live={live} quotaNote={quotaNote}
+                <CommunityFeed tab={feedTab} hot={hot} loading={hotLoading} live={live} quotaNote={quotaNote}
                   readUrls={new Set(history.map(t => t.url))} onHot={t => void openQuestion(t.title)} onSample={openSample} />
               )}
             </div>
@@ -493,11 +499,11 @@ export default function Home() {
               <div className="side-block">
                 <div className="kicker">BOOKMARKS</div>
                 <h2>
-                  <Bookmark size={17} /> 我的书签
+                  <Bookmark size={17} /> 今日读过 <small>({todayReads.length})</small>
                 </h2>
-                {history.length ? (
+                {todayReads.length ? (
                   <ul>
-                    {history
+                    {todayReads
                       .slice(-3)
                       .reverse()
                       .map((t) => (
@@ -517,7 +523,7 @@ export default function Home() {
                   翻开阅读记录 <ArrowUpRight size={14} />
                 </button>
               </div>
-              <div className="side-block profile-invite">
+              {!question && <><div className="side-block profile-invite">
                 <small>只在本浏览器</small><h2>伴读档案</h2>
                 <p>读过什么，归阅读记录。你和伙伴说过的重要近况，记在这里。</p>
                 <button className="text-link" onClick={() => setOverlay("profile")}>看看伙伴记得什么 <ArrowUpRight size={14} /></button>
@@ -542,7 +548,7 @@ export default function Home() {
                 rel="noreferrer"
               >
                 <BookOpen size={14} /> 看离线动效样片 ↗
-              </a>
+              </a></>}
             </aside>
           </div>
         </main>
@@ -564,6 +570,16 @@ export default function Home() {
         )}
         {overlay === "cabin" && (
           <CabinModal
+            onRestChange={setResting}
+            onSticker={s => {if (key) chat.sendSticker(key,s);}}
+            onSaveDiary={() => {
+              if (room?.bookmark) clipToToday(room.bookmark);
+              else {
+                const thought = room?.turns.findLast(t => t.speaker !== "user" && t.kind !== "memory")?.text;
+                if (thought) upsertTodayDiary({quote:thought,sourceTitle:room?.title});
+              }
+              setOverlay("journal");
+            }}
             onOpenJournal={() => setOverlay("journal")}
             key={key ?? "empty"}
             room={room}
@@ -720,7 +736,7 @@ export default function Home() {
         )}
         {overlay === "friends" && <PartnerGuide initial={partner} onClose={close} />}
         {overlay === "journal" && (
-          <CatJournalDrawer entries={journal} onClose={close} onLocate={setViewing} />
+          <CatJournalDrawer history={history} entries={journal} onClose={close} onLocate={setViewing} />
         )}
         {viewing && (
           <PassageDialog

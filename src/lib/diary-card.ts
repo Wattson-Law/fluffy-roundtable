@@ -23,6 +23,7 @@ const ACCENT = "#b56f52";
 const SAGE = "#7f9273";
 
 export type DiaryCardData = {
+  portrait?: CanvasImageSource;
   day: DiaryDay;
   summary: DiarySummary;
 };
@@ -120,7 +121,7 @@ function label(
 }
 
 function paintPaper(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = "#f7f0e3";
+  ctx.fillStyle = "#fff9ee";
   ctx.fillRect(0, 0, W, H);
   const washes: [number, number, number, string][] = [
     [72, 96, 150, "rgba(226,181,148,0.36)"],
@@ -152,156 +153,89 @@ function paintPaper(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-function paintTapeAndBook(ctx: CanvasRenderingContext2D): void {
-  ctx.save();
-  ctx.translate(W / 2, 54);
-  ctx.rotate(-0.045);
-  ctx.fillStyle = "rgba(214,168,138,0.5)";
-  ctx.fillRect(-86, -12, 172, 24);
-  ctx.fillStyle = "rgba(255,255,255,0.26)";
-  for (let x = -78; x < 84; x += 14) ctx.fillRect(x, -12, 4, 24);
-  ctx.restore();
-
-  ctx.strokeStyle = "rgba(74,63,54,0.55)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(46, 48);
-  ctx.quadraticCurveTo(58, 42, 70, 48);
-  ctx.lineTo(70, 60);
-  ctx.quadraticCurveTo(58, 55, 46, 60);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(70, 48);
-  ctx.quadraticCurveTo(82, 42, 94, 48);
-  ctx.lineTo(94, 60);
-  ctx.quadraticCurveTo(82, 55, 70, 60);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(70, 48);
-  ctx.lineTo(70, 60);
-  ctx.stroke();
-}
-
-function paintDateBadge(ctx: CanvasRenderingContext2D, day: DiaryDay): void {
-  label(ctx, "糯糯手账", PAD, 96, 11, ACCENT, "left", 600);
-  const text = diaryDateLabel(day.date);
-  ctx.font = font(13, 600);
-  const width = Math.max(82, ctx.measureText(text).width + 30);
-  roundedRectPath(ctx, PAD, 104, width, 28, 14);
-  ctx.fillStyle = "rgba(196,122,90,0.14)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(181,111,82,0.35)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  label(ctx, text, PAD + width / 2, 122.5, 13, ACCENT, "center", 600);
-}
-
-function paintQuote(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
-  const x = PAD,
-    y = 156,
-    w = INNER,
-    h = 226;
-  ctx.save();
-  ctx.shadowColor = "rgba(122,96,74,0.16)";
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 6;
-  roundedRectPath(ctx, x, y, w, h, 20);
-  ctx.fillStyle = "rgba(255,252,246,0.92)";
-  ctx.fill();
-  ctx.restore();
-  roundedRectPath(ctx, x, y, w, h, 20);
-  ctx.strokeStyle = "rgba(181,111,82,0.16)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  label(ctx, "「", x + 18, y + 42, 34, "rgba(181,111,82,0.55)", "left", 600);
-  const quote = data.day.quote?.trim();
-  if (quote) {
-    ctx.font = font(17, 400);
-    const lines = wrapCjkText(quote, w - 64, (value) => ctx.measureText(value).width, 4);
-    lines.forEach((line, i) => label(ctx, line, x + 32, y + 58 + i * 29, 17, INK));
-  } else {
-    label(ctx, "今天还没有摘句，手账先替你留着这一页。", x + 32, y + 62, 15, SOFT_INK);
-  }
-  const source = data.day.sourceTitle?.trim();
-  if (source) label(ctx, `—— ${source}`, x + 32, y + h - 22, 11.5, SOFT_INK);
-  else label(ctx, "毛茸茸圆桌 · 本地摘录", x + 32, y + h - 22, 11.5, SOFT_INK);
-}
-
-function paintTags(ctx: CanvasRenderingContext2D, data: DiaryCardData): number {
-  const tags = data.summary.topTags.slice(0, 6);
-  let x = PAD,
-    y = 402;
-  if (!tags.length) {
-    label(ctx, "心情：还在慢慢辨认", PAD, y + 15, 12.5, SOFT_INK);
-    return y + 26;
-  }
-  for (const { tag, count } of tags) {
-    const text = count > 1 ? `${tag} ×${count}` : tag;
-    ctx.font = font(12.5, 500);
-    const width = Math.min(INNER, ctx.measureText(text).width + 26);
-    if (x + width > W - PAD) {
-      x = PAD;
-      y += 34;
-    }
-    roundedRectPath(ctx, x, y, width, 26, 13);
-    ctx.fillStyle = "rgba(181,111,82,0.13)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(181,111,82,0.26)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    label(ctx, text, x + width / 2, y + 17.5, 12.5, ACCENT, "center", 500);
-    x += width + 8;
-  }
-  return y + 34;
-}
-
-function paintReflection(ctx: CanvasRenderingContext2D, data: DiaryCardData, fromY: number): void {
-  const y = Math.max(fromY + 18, 468);
-  label(ctx, "给自己的一句话", PAD, y, 11, SAGE, "left", 600);
-  const reflection = data.day.reflection?.trim();
-  if (!reflection) {
-    label(ctx, "今天先不写也没关系，手账会等你。", PAD, y + 26, 14, SOFT_INK);
-    return;
-  }
-  ctx.font = font(14.5, 400, "italic");
-  const lines = wrapCjkText(reflection, INNER, (value) => ctx.measureText(value).width, 2);
-  lines.forEach((line, i) =>
-    label(ctx, line, PAD, y + 26 + i * 24, 14.5, INK, "left", 400, "italic"),
-  );
-}
-
-function paintMiniSummary(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
-  const y = 552;
-  ctx.strokeStyle = "rgba(122,107,92,0.2)";
+function rule(ctx: CanvasRenderingContext2D, y: number) {
+  ctx.strokeStyle = "rgba(138,110,78,.25)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(PAD, y);
   ctx.lineTo(W - PAD, y);
   ctx.stroke();
-  const mood = data.summary.topTags.length
-    ? data.summary.topTags
-        .slice(0, 3)
-        .map((t) => t.tag)
-        .join(" · ")
-    : "还在慢慢辨认";
-  label(ctx, `心情：${mood}`, PAD, y + 24, 12, SOFT_INK);
-  const stamps = data.summary.petNotes.length;
-  label(
-    ctx,
-    `读过 ${data.summary.readingCount} 篇 · ${stamps ? `收到 ${stamps} 枚伙伴印章` : "窗边一直亮着灯"}`,
-    PAD,
-    y + 46,
-    12,
-    SOFT_INK,
+}
+
+function paintDateBadge(ctx: CanvasRenderingContext2D, day: DiaryDay) {
+  label(ctx, "糯糯阅读日记", PAD, 45, 14, ACCENT, "left", 600);
+  label(ctx, diaryDateLabel(day.date), PAD, 105, 48, INK, "left", 700);
+  ctx.fillStyle = "#dda280";
+  roundedRectPath(ctx, PAD, 118, 80, 5, 3);
+  ctx.fill();
+}
+
+function paintQuote(ctx: CanvasRenderingContext2D, data: DiaryCardData) {
+  const quote = data.day.quote || "今天还没有摘句，手账先替你留着这一页。";
+  const measure = (v: string) => ctx.measureText(v).width;
+  ctx.font = font(25, 650);
+  const lines = wrapCjkText(quote, INNER - 38, measure, 3);
+  label(ctx, "“", PAD - 8, 174, 42, ACCENT);
+  for (const [i, line] of lines.entries()) {
+    const y = 180 + i * 35;
+    ctx.font = font(25, 650);
+    const w = Math.min(INNER - 10, measure(line) + 18);
+    ctx.fillStyle = "rgba(239,190,103,0.34)";
+    roundedRectPath(ctx, PAD + 10, y - 19, w, 28, 5);
+    ctx.fill();
+    label(ctx, line, PAD + 18, y + 2, 25, INK, "left", 650);
+  }
+  const source = data.day.sourceTitle || "窗边的本地摘录";
+  ctx.font = font(16, 500);
+  label(ctx, wrapCjkText(`《${source}》`, INNER, measure, 1)[0], PAD, 295, 16, SOFT_INK);
+}
+
+function paintTags(ctx: CanvasRenderingContext2D, data: DiaryCardData): number {
+  let x = PAD,
+    y = 315;
+  if (!data.summary.topTags.length) label(ctx, "心情：还在慢慢辨认", PAD, y + 23, 16, SOFT_INK);
+  for (const [i, { tag }] of data.summary.topTags.slice(0, 4).entries()) {
+    ctx.font = font(15, 600);
+    const text = wrapCjkText(`#${tag}`, INNER / 2 - 40, (v) => ctx.measureText(v).width, 1)[0];
+    const width = ctx.measureText(text).width + 24;
+    if (x + width > W - PAD) {
+      x = PAD;
+      y += 35;
+    }
+    ctx.fillStyle = i % 2 ? "#dce3cf" : "#f0d5bd";
+    roundedRectPath(ctx, x, y, width, 28, 14);
+    ctx.fill();
+    label(ctx, text, x + 12, y + 20, 15, INK, "left", 600);
+    x += width + 8;
+  }
+  return 397;
+}
+
+function paintReflection(ctx: CanvasRenderingContext2D, data: DiaryCardData, y: number) {
+  rule(ctx, y);
+  label(ctx, "给自己的一句话", PAD, y + 23, 13, SAGE, "left", 600);
+  ctx.font = font(21);
+  const lines = wrapCjkText(
+    data.day.reflection || "今天先不写也没关系，手账会等你。",
+    INNER,
+    (v) => ctx.measureText(v).width,
+    2,
+  );
+  lines.forEach((line, i) => label(ctx, line, PAD, y + 56 + i * 30, 21, INK));
+}
+
+function paintMiniSummary(ctx: CanvasRenderingContext2D, data: DiaryCardData) {
+  rule(ctx, 502);
+  label(ctx, `读过 ${data.summary.readingCount} 篇 · 糯糯的小结`, PAD, 538, 18, INK, "left", 600);
+  ctx.font = font(17);
+  const tags = data.summary.topTags.map((t) => t.tag).join("、") || "还在慢慢辨认";
+  wrapCjkText(`心情：${tags}`, INNER - 112, (v) => ctx.measureText(v).width, 2).forEach((line, i) =>
+    label(ctx, line, PAD, 571 + i * 27, 17, SOFT_INK),
   );
 }
 
 function paintPetStamp(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
-  const stampLabel =
-    data.day.petStamp?.label ?? data.summary.petNotes[0]?.stamp ?? "糯糯手账";
+  const stampLabel = data.day.petStamp?.label ?? data.summary.petNotes[0]?.stamp ?? "糯糯手账";
   const cx = W - PAD - 34,
     cy = 600;
   ctx.save();
@@ -349,13 +283,13 @@ function paintFooter(ctx: CanvasRenderingContext2D): void {
 
 export function paintDiaryCard(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
   paintPaper(ctx);
-  paintTapeAndBook(ctx);
   paintDateBadge(ctx, data.day);
   paintQuote(ctx, data);
   const afterTags = paintTags(ctx, data);
   paintReflection(ctx, data, afterTags);
   paintMiniSummary(ctx, data);
-  paintPetStamp(ctx, data);
+  if (data.portrait) ctx.drawImage(data.portrait, W - PAD - 104, 536, 104, 104);
+  else paintPetStamp(ctx, data);
   paintFooter(ctx);
 }
 

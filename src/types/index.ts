@@ -128,6 +128,7 @@ export interface PetStamp {
 
 /** 糯糯手账的一天：只存本地，按本地日期归档。 */
 export interface DiaryDay {
+  clips?: PassageBookmark[];
   /** 本地日期，格式 YYYY-MM-DD。 */
   date: string;
   updatedAt: number;

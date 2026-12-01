@@ -6,6 +6,7 @@ import {
   STORAGE_KEY_LIST,
   addJournal,
   getDiaryDays,
+  clipToToday,
   getJournal,
   localDateKey,
   saveDiaryDay,
@@ -335,4 +336,11 @@ test("the diary card renders a 4:5 crisp PNG with no buttons and a custom rounde
     /diary_card_requires_dom/,
     "Node has no document and must fail loudly rather than crash on a global",
   );
+});
+test("direct clips retain earlier quotes and deduplicate the selected passage", () => {
+  const mark = {sourceId:"clip",url:"/?sample=clip",title:"文章",author:"编辑",origin:"sample",start:0,excerpt:"先坐下。",before:"",after:""};
+  clipToToday(mark); clipToToday({...mark, start:4, excerpt:"慢慢读。"}); clipToToday(mark);
+  const day = getDiaryDays().find(d => d.date === localDateKey());
+  assert.deepEqual(day.clips.map(m=>m.excerpt), ["慢慢读。","先坐下。"]);
+  assert.equal(day.quote,mark.excerpt);
 });

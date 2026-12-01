@@ -254,3 +254,17 @@ export function playPetSound(id: PetSoundId): void {
     /* 音频永远不能挡住阅读。 */
   }
 }
+/** A small loop of filtered rain. The caller owns its lifetime (rest, visibility and mute). */
+export function startRain(): () => void {
+  const ctx = !isSoundMuted() && audioContext();
+  if (!ctx) return () => {};
+  try {
+    const length = ctx.sampleRate * 2, buffer = ctx.createBuffer(1,length,ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i=0;i<length;i++) data[i] = Math.random()*2-1;
+    const rain = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    rain.buffer=buffer; rain.loop=true; filter.type="lowpass"; filter.frequency.value=950;
+    gain.gain.value=0.023; rain.connect(filter); filter.connect(gain); gain.connect(ctx.destination); rain.start();
+    return () => {rain.stop(); rain.disconnect(); filter.disconnect(); gain.disconnect();};
+  } catch { return () => {}; }
+}

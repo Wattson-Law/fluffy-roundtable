@@ -9,6 +9,11 @@ import { art } from "@/lib/art";
 import type { TableReading } from "@/lib/table-reading";
 import { names, type Room, type Turn } from "@/lib/companion";
 import { PaperDialog } from "@/components/companion/PaperDialog";
+import { resolveVibe } from "@/lib/pet-rhythm";
+import { SoundToggle } from "@/components/companion/SoundToggle";
+import type { Sticker } from "@/lib/sticker-pack";
+import { StickerPicker } from "./StickerPicker";
+import { RainyRest } from "./RainyRest";
 import { RoomScene, Evidence, Sources } from "./AnimalStage";
 import { RoundThread } from "./RoundThread";
 import { useThreadScroll } from "./useThreadScroll";
@@ -43,6 +48,9 @@ export function CabinModal({
   onFoldStart,
   onDraftStart,
   onSay,
+  onSticker,
+  onSaveDiary,
+  onRestChange,
   article,
   chat,
   cabinExtras,
@@ -58,6 +66,9 @@ export function CabinModal({
   onClose: () => void;
   onFoldStart?: () => void;
   onDraftStart?: () => void;
+  onRestChange?: (rest: boolean) => void;
+  onSticker?: (s: Sticker) => void;
+  onSaveDiary?: () => void;
   onSay: (s: string) => void;
   article?: ArticleControls;
   cabinExtras?: ReactNode;
@@ -80,6 +91,14 @@ export function CabinModal({
 }) {
   const { loading, error } = article ?? {};
   const reduced = useReducedMotion();
+  const [rest, setRest] = useState(false);
+  const restTrigger = useRef<HTMLButtonElement>(null);
+  function leaveRest() {
+    onRestChange?.(false);
+    setRest(false);
+    requestAnimationFrame(() => restTrigger.current?.focus());
+  }
+  const vibe = resolveVibe(chat?.floor ?? "", room?.conversation?.need ?? "");
   const [leaving, setLeaving] = useState(false);
   const closing = useRef(0);
   function fold() {
@@ -102,7 +121,10 @@ export function CabinModal({
   const feedback = useRef({ seat: 0, compose: 0 });
   useEffect(() => {
     const timers = feedback.current;
-    return () => { clearTimeout(timers.seat); clearTimeout(timers.compose); };
+    return () => {
+      clearTimeout(timers.seat);
+      clearTimeout(timers.compose);
+    };
   }, []);
   const cardRef = useRef<HTMLDivElement>(null),
     composing = useRef(false);
@@ -148,7 +170,7 @@ export function CabinModal({
           ) : (
             <Evidence quote={q} />
           ))}
-        {t.speaker === "shiba" && t.kind === "script" && r && (
+        {t.speaker === "shiba" && t.kind === "script" && !t.sticker && r && (
           <Sources sources={r.curatedSources} />
         )}
       </>
@@ -186,33 +208,71 @@ export function CabinModal({
   return (
     <PaperDialog
       label="毛茸茸小屋"
-      className={"room-dialog" + (leaving ? " folding" : "")}
-      onClose={fold}
+      className={"room-dialog" + (rest ? " resting" : "") + (leaving ? " folding" : "")}
+      onClose={rest ? leaveRest : fold}
     >
-      <div className="cabin-paper" inert={leaving}>
-        <div className="cabin-shell-bg" aria-hidden="true"
-          style={{ backgroundImage: `url("${art.shell}"), url("${art.clouds}")` }} />
+      {rest && <RainyRest onBack={leaveRest} />}
+      <div className="cabin-paper" hidden={rest} inert={leaving || rest}>
+        <div
+          className="cabin-shell-bg"
+          aria-hidden="true"
+          style={{ backgroundImage: `url("${art.shell}"), url("${art.clouds}")` }}
+        />
         <div className="roof-words">THE READING ROOM</div>
         <header className="room-title">
           <h2>毛茸茸圆桌</h2>
+          {onSticker && (
+            <>
+              <small className="vibe-pill" data-vibe={vibe}>
+                {vibe === "cozy" ? "安静陪着你" : "热闹闲聊中"}
+              </small>
+              <button
+                className="rest-trigger"
+                ref={restTrigger}
+                onClick={() => {
+                  onDraftStart?.();
+                  onRestChange?.(true);
+                  setRest(true);
+                }}
+              >
+                坐一会儿
+              </button>
+              <SoundToggle />
+            </>
+          )}
           <button className="icon-b" onClick={fold} aria-label="关闭小屋">
             <X size={17} />
           </button>
         </header>
+        <RoomScene
+          alive={!!onSticker}
+          nudgedPet={nudgedPet}
+          speaker={turns?.at(-1)?.speaker}
+          settled={settled}
+          onAddress={address}
+        />
         <div className="room-context">
           <BookOpen size={14} />
           <span>
-            {publicTopic
-              ? "桌边旁听"
-              : personal
-                ? "不带文章"
-                : room?.context.at(-1)?.origin === "sample"
-                  ? "本地试读"
-                  : "刚刚读到"}
+            {room?.bookmark
+              ? "原句书签"
+              : publicTopic
+                ? "桌边旁听"
+                : personal
+                  ? "不带文章"
+                  : room?.context.at(-1)?.origin === "sample"
+                    ? "本地试读"
+                    : "刚刚读到"}
           </span>
           <b>{publicTopic ?? room?.title ?? "窗边随聊"}</b>
+          {article && room?.bookmark && (
+            <button className="pinned-source" onClick={() => article.onLocate(room.bookmark!)}>
+              <q>{room.bookmark.excerpt}</q>
+              <span>查看原文 ↗</span>
+            </button>
+          )}
         </div>
-        <RoomScene nudgedPet={nudgedPet} speaker={turns?.at(-1)?.speaker} settled={settled} onAddress={address} />
+
         {started && (
           <div className="thread-bar">
             <span className="thread-heading">
@@ -289,7 +349,10 @@ export function CabinModal({
                       <Feather size={13} /> 看山替你抄下这一句
                     </small>
                     <p>
-                      {leadSentence(room.context.at(-1)?.contentText ?? "", room.context.at(-1)?.title ?? "")}
+                      {leadSentence(
+                        room.context.at(-1)?.contentText ?? "",
+                        room.context.at(-1)?.title ?? "",
+                      )}
                     </p>
                     <span>
                       {room.context.at(-1)?.origin === "sample"
@@ -363,6 +426,8 @@ export function CabinModal({
             )}
             <RoundThread
               turns={turns ?? []}
+              alive={!!onSticker}
+              vibe={vibe}
               labelLocal={!!chat?.model}
               attachment={attachment}
               onAddress={address}
@@ -453,10 +518,18 @@ export function CabinModal({
                     {addressNotice}
                   </small>
                 )}
-                {quoteDraft && <div className="quoted-memory" role="status">
-                  <span>{quoteDraft.online ? "近况已放入草稿。按发送后，在线伙伴才会读到这句话。" : "近况已放入草稿。可以改写，发送前不会进入聊天。"}</span>
-                  <button type="button" onClick={quoteDraft.onRemove}>撤下</button>
-                </div>}
+                {quoteDraft && (
+                  <div className="quoted-memory" role="status">
+                    <span>
+                      {quoteDraft.online
+                        ? "近况已放入草稿。按发送后，在线伙伴才会读到这句话。"
+                        : "近况已放入草稿。可以改写，发送前不会进入聊天。"}
+                    </span>
+                    <button type="button" onClick={quoteDraft.onRemove}>
+                      撤下
+                    </button>
+                  </div>
+                )}
                 <form
                   className="chat-compose"
                   data-addressed={addressed}
@@ -495,8 +568,26 @@ export function CabinModal({
                     aria-label="我也说一句"
                     placeholder={started ? "我也说一句…" : "从你想说的那句开始…"}
                   />
-                  <button disabled={!draft.trim() || chat?.checking} aria-label="发送消息">
-                    <ArrowUp size={18} />
+                  {onSticker && (
+                    <StickerPicker
+                      onPick={(s) => {
+                        onDraftStart?.();
+                        onSticker(s);
+                      }}
+                    />
+                  )}
+                  {onSaveDiary && (
+                    <button type="button" className="compose-diary" onClick={onSaveDiary}>
+                      <BookOpen size={15} />
+                      收进手账
+                    </button>
+                  )}
+                  <button
+                    className="compose-send"
+                    disabled={!draft.trim() || chat?.checking}
+                    aria-label="发送消息"
+                  >
+                    发送
                   </button>
                 </form>
               </>
