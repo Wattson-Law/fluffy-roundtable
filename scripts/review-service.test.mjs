@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewSettings, reviewAccess, budget, readJson, reviewHealth } from '../src/lib/review-service.ts';
+import { reviewSettings, reviewAccess, budget, readJson, reviewHealth, liveReviewFeed } from '../src/lib/review-service.ts';
 import { requestPetReply } from '../src/lib/pet-model.ts';
 const site='https://room-test.onrender.com', invite='a-long-invitation-for-a-fixture-only';
 const env={NODE_ENV:'production',RENDER:'true',FLUFFY_REVIEW_SERVICE:'1',RENDER_EXTERNAL_URL:site,RENDER_GIT_COMMIT:'a'.repeat(40),REVIEW_INVITE:invite,REVIEW_PROVIDER:'deepseek',REVIEW_MODEL_API_KEY:'fixture-service-key',REVIEW_MODEL_ID:'fixture-model'};
@@ -49,4 +49,16 @@ test('release only the tested revision to the Render hook; never send a judge pa
  assert.throws(()=>deployURL(hook.replace('api.render.com','invalid.example'),sha));
  assert.equal(validatedSite(site+'/'),site);
  for(const bad of ['https://fake.onrender.com.evil.test','http://example.onrender.com','https://user@example.onrender.com','https://example.onrender.com/a']) assert.throws(()=>validatedSite(bad));
+});
+
+test('an explicitly invited loopback rehearsal works without granting any hosted model or feed access',()=>{
+ const origin='http://127.0.0.1:3100';
+ const rehearsal={...env,RENDER:'',RENDER_EXTERNAL_URL:'',REVIEW_ORIGIN:origin,REVIEW_PREVIEW_ONLY:'1',REVIEW_MODEL_API_KEY:'',NEXT_PUBLIC_REVIEW_FEED:'live',ZHIHU_ACCESS_SECRET:'fixture'};
+ const local=(auth=true)=>new Request(origin+'/',{headers:{host:'127.0.0.1:3100',...(auth?{authorization:'Basic '+Buffer.from('judge:'+invite).toString('base64')}: {})}});
+ assert.equal(reviewAccess(local(false),rehearsal)?.status,401); assert.equal(reviewAccess(local(),rehearsal),null);
+ assert.equal(reviewHealth(rehearsal).preview,true);assert.equal(reviewHealth(rehearsal).ready,false);
+ assert.equal(reviewSettings({...rehearsal,REVIEW_MODEL_API_KEY:'fixture-service-key'}),null);
+ assert.equal(liveReviewFeed(rehearsal),false);
+ for(const changes of [{REVIEW_INVITE:''},{REVIEW_ORIGIN:site},{REVIEW_PREVIEW_ONLY:''}]) assert.equal(reviewAccess(local(),{...rehearsal,...changes})?.status,503);
+ assert.equal(reviewAccess(req(),rehearsal)?.status,403);
 });

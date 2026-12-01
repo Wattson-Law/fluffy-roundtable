@@ -1,0 +1,36 @@
+[Unit]
+Description=Fluffy Roundtable reading room (loopback only)
+After=network.target
+ConditionPathExists=/opt/fluffy-roundtable/current/server.js
+StartLimitIntervalSec=90
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=fluffy-room
+WorkingDirectory=/opt/fluffy-roundtable/current
+EnvironmentFile=/etc/fluffy-roundtable/review.env
+ExecStart=/bin/sh /usr/local/lib/fluffy-roundtable/start.sh
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+UMask=0077
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=96
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=40
+SyslogIdentifier=fluffy-roundtable
+
+[Install]
+WantedBy=multi-user.target

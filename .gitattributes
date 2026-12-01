@@ -15,3 +15,5 @@
 public/previews/roundtable-v6.1/index.html binary linguist-generated=true
 docs/visual-target-v6.1/source/* text eol=lf
 docs/visual-target-v6.1/verify_ui.py text eol=lf
+# Files installed unchanged on the Linux host must use POSIX newlines.
+deploy/host/* text eol=lf

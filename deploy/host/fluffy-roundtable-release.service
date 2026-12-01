@@ -1,0 +1,9 @@
+[Unit]
+Description=Activate the selected reading room release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block restart fluffy-roundtable.service
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes

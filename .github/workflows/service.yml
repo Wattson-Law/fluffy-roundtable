@@ -11,67 +11,111 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 16
     env:
       NEXT_PUBLIC_REVIEW_EDITION: '1'
       NEXT_TELEMETRY_DISABLED: '1'
+      FLUFFY_STANDALONE: '1'
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
-        with:
-          node-version: 24.12.0
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci --include=dev --no-audit --no-fund
-      - name: Test the pet personas, privacy boundaries, invitations and budgets
-        run: npm run test:companion && node --test scripts/review-service.test.mjs
-      - name: Build the actual Next frontend and API, not the Pages bundle
-        run: npm run build && npm run test:companion:api
+        with: { node-version: 24.12.0, cache: npm }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Read, open the pet, remember, correct and send one turn in the isolated review app
+      - run: npm ci --include=dev --no-audit --no-fund
+      - name: Test personas, privacy, invitations and bounded release contents
+        run: |
+          npm run test:companion
+          node --test scripts/review-service.test.mjs
+          python -m unittest discover -s scripts -p test_release.py
+      - name: Compile the real application off the production machine
+        run: npm run build && npm run test:companion:api
+      - name: Package and unpack the exact Linux artifact under test
+        id: pack
+        run: |
+          python scripts/pack_review.py "$RUNNER_TEMP/roundtable.tgz" "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/review-test"
+          PYTHONPATH=deploy/host python - <<'PY'
+          import os
+          from pathlib import Path
+          from receive import unpack
+          temp=Path(os.environ['RUNNER_TEMP'])
+          with (temp/'roundtable.tgz').open('rb') as f: unpack(f,temp/'review-test',os.environ['GITHUB_SHA'])
+          PY
+          printf 'digest=%s\n' "$(sha256sum "$RUNNER_TEMP/roundtable.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Verify the shipped app and artwork through an isolated reader journey
         run: |
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
-          python scripts/review_smoke.py --fixture
-      - name: Explain an unconfigured service (a passing build is not a deployment)
-        if: github.ref == 'refs/heads/main' && vars.REVIEW_SITE_URL == ''
-        run: echo '### Verified locally on the runner; live deployment is not configured. See docs/live-service.md.' >> "$GITHUB_STEP_SUMMARY"
+          python scripts/review_smoke.py --fixture --server-entry "$RUNNER_TEMP/review-test/server.js"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: reading-${{ github.sha }}
+          path: ${{ runner.temp }}/roundtable.tgz
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
+      - if: github.ref == 'refs/heads/main' && vars.REVIEW_SITE_URL == ''
+        run: echo 'Private artifact built. Production is not configured; this is not a public deployment.' >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: verify
-    # Pull requests never see secrets. A manual main run fails explicitly if setup is incomplete.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.REVIEW_SITE_URL != '' || github.event_name == 'workflow_dispatch')
-    concurrency:
-      group: reading-service-production
-      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: { group: reading-service-production, cancel-in-progress: false }
     environment:
       name: reading-review
       url: ${{ vars.REVIEW_SITE_URL }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 21
     env:
       REVIEW_SITE_URL: ${{ vars.REVIEW_SITE_URL }}
+      REVIEW_PUBLIC_HOST: ${{ vars.REVIEW_PUBLIC_HOST }}
+      REVIEW_EXPECTED_ARTIFACT: ${{ needs.verify.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24.12.0 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Prepare the independent browser check before changing the live site
+      - uses: actions/download-artifact@v4
+        with:
+          name: reading-${{ github.sha }}
+          path: ${{ runner.temp }}/release
+      - name: Prepare the browser and validate operator settings before touching the server
+        env:
+          REVIEW_INVITE: ${{ secrets.REVIEW_INVITE }}
         run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from review_origin import public_origin
+          import os,re
+          public_origin(os.environ['REVIEW_SITE_URL'],os.environ['REVIEW_PUBLIC_HOST'])
+          if not re.fullmatch(r'[!-~]{24,160}',os.environ.get('REVIEW_INVITE','')): raise ValueError('Missing judge invitation')
+          PY
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
-      - name: Deploy this exact tested commit to the existing Render web service
+      - name: Deliver only the tested artifact with a forced-command, non-root identity
         env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-          REVIEW_INVITE: ${{ secrets.REVIEW_INVITE }}
-        run: node scripts/deploy-review.mjs --deploy
+          DEPLOY_HOST: ${{ secrets.REVIEW_SSH_HOST }}
+          DEPLOY_KEY: ${{ secrets.REVIEW_SSH_KEY }}
+          HOST_PIN: ${{ secrets.REVIEW_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && -n "$DEPLOY_KEY" && -n "$HOST_PIN" ]]
+          cd "$RUNNER_TEMP/release"
+          [[ "$REVIEW_EXPECTED_ARTIFACT" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  roundtable.tgz\n' "$REVIEW_EXPECTED_ARTIFACT" | sha256sum -c -
+          umask 077; keys=$(mktemp -d); trap 'rm -f "$keys/key" "$keys/known_hosts"; rmdir "$keys"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$keys/key"; printf '%s\n' "$HOST_PIN" > "$keys/known_hosts"
+          ssh -F /dev/null -T -i "$keys/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o HostKeyAlias=fluffy-release -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 \
+            "fluffy-publish@$DEPLOY_HOST" "publish-live $GITHUB_SHA $REVIEW_EXPECTED_ARTIFACT" < roundtable.tgz
       - name: Require this public revision, invitation gate and one genuine model reply via the product
         env:
           REVIEW_INVITE: ${{ secrets.REVIEW_INVITE }}
         run: python scripts/review_smoke.py --public
       - name: Publish the verified judge entry
-        run: printf 'Verified reading service at <%s> for `%s`, including one live model turn.\n' "$REVIEW_SITE_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+        run: printf 'Verified <%s> for `%s`, including one live model turn.\n' "$REVIEW_SITE_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

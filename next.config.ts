@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.FLUFFY_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   reactStrictMode: true,
   devIndicators: false,
   // Next 16 默认拦截非 localhost 的 dev 资源访问；本地预览/自动化需显式放行

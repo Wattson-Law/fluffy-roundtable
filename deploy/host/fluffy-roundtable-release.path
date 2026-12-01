@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch only the reading room release marker
+
+[Path]
+PathChanged=/opt/fluffy-roundtable/restart
+Unit=fluffy-roundtable-release.service
+
+[Install]
+WantedBy=multi-user.target

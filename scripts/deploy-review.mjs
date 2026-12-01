@@ -1,4 +1,4 @@
-// Only called by the deployment job on trusted main. Do not print the hook URL or raw response.
+// Historical Render helper, not used by the current host deployment. Do not print the hook URL or raw response.
 export function deployURL(hook, revision) {
   const u = new URL(hook);
   if (u.origin !== 'https://api.render.com' || u.username || u.password || u.hash ||

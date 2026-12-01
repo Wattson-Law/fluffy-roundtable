@@ -13,24 +13,32 @@ function origin(e: Env) {
       !u.search && !u.hash && u.pathname === "/" ? u : null;
   } catch { return null; }
 }
+const validInvite = (e: Env) => /^[\x21-\x7e]{24,160}$/.test(e.REVIEW_INVITE || "");
+// Staging only: never promote a rehearsal or its local replies to a live model service.
+function loopbackPreview(e: Env) {
+  const site = origin(e);
+  return reviewDeployment(e) && e.FLUFFY_REVIEW_SERVICE === "1" && e.REVIEW_PREVIEW_ONLY === "1" &&
+    e.RENDER !== "true" && site?.protocol === "http:" && site.hostname === "127.0.0.1" && validInvite(e);
+}
 export function reviewSettings(e: Env = process.env) {
   const provider = e.REVIEW_PROVIDER, key = e.REVIEW_MODEL_API_KEY?.trim(), model = e.REVIEW_MODEL_ID?.trim();
-  if (!reviewDeployment(e) || e.FLUFFY_REVIEW_SERVICE !== "1" || !origin(e) ||
-      !/^[\x21-\x7e]{24,160}$/.test(e.REVIEW_INVITE || "") ||
+  if (e.REVIEW_PREVIEW_ONLY === "1" || !reviewDeployment(e) || e.FLUFFY_REVIEW_SERVICE !== "1" || !origin(e) ||
+      !validInvite(e) ||
       (provider !== "deepseek" && provider !== "bailian") || !key || /^sk-sp-/i.test(key) ||
       key === e.QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY?.trim() || !model || !/^[\w.:-]{1,100}$/.test(model)) return null;
   return { provider: provider as ReviewProvider, model, key };
 }
 export function reviewHealth(e: Env = process.env) {
   const revision = e.RENDER_GIT_COMMIT || e.REVIEW_REVISION || "";
-  return { service: "fluffy-reading", ready: !!reviewSettings(e), revision: /^[0-9a-f]{40}$/.test(revision) ? revision : null };
+  const artifact = /^[0-9a-f]{64}$/.test(e.REVIEW_ARTIFACT || "") ? e.REVIEW_ARTIFACT : null;
+  return { service: "fluffy-reading", artifact, ready: !!reviewSettings(e), preview: loopbackPreview(e), revision: /^[0-9a-f]{40}$/.test(revision) ? revision : null };
 }
 const deny = (code: string, status: number, more: Record<string,string> = {}) =>
   Response.json({error:code}, {status,headers:{"Cache-Control":"private, no-store",...more}});
 const digest = (value: string) => createHash("sha256").update(value).digest();
 export function reviewAccess(r: Request, e: Env = process.env): Response | null {
   if (!reviewDeployment(e)) return null;
-  if (!reviewSettings(e)) return deny("offline",503);
+  if (!reviewSettings(e) && !loopbackPreview(e)) return deny("offline",503);
   const site = origin(e)!;
   if (r.headers.get("host")?.toLowerCase() !== site.host) return deny("wrong_site",403);
   const expected = "Basic " + Buffer.from("judge:" + e.REVIEW_INVITE).toString("base64");
@@ -41,7 +49,7 @@ export function reviewAccess(r: Request, e: Env = process.env): Response | null 
       (!["GET","HEAD"].includes(r.method) && r.headers.get("origin") !== site.origin)) return deny("wrong_site",403);
   return null;
 }
-export const liveReviewFeed = (e: Env = process.env) => e.NEXT_PUBLIC_REVIEW_FEED === "live" && !!e.ZHIHU_ACCESS_SECRET?.trim();
+export const liveReviewFeed = (e: Env = process.env) => e.REVIEW_PREVIEW_ONLY !== "1" && e.NEXT_PUBLIC_REVIEW_FEED === "live" && !!e.ZHIHU_ACCESS_SECRET?.trim();
 
 // Fixed UTC day + sliding minute, counted before sending, even if the upstream fails. No user tracking.
 export function budget(perMinute: number, perDay: number) {
