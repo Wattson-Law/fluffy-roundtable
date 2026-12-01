@@ -57,7 +57,7 @@ import { focusRound } from "@/lib/focused-round";
 import { PassageDialog } from "@/components/companion/PassageBookmark";
 import { readingForRoom } from "@/lib/table-reading";
 import { art } from "@/lib/art";
-import { editorialCatalog, publicExhibit } from "@/lib/public-exhibit";
+import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
 import { sampleItems, sampleRound } from "@/lib/reading-samples";
 import type {
   HotItem,
@@ -456,7 +456,11 @@ export default function Home() {
         <main className="reading-main">
           <div className="shelf-breadcrumb community-path">
             <Library size={14} /> 模拟知乎 <i>/</i> {question ? "正在阅读" : "首页"}
-            {publicExhibit && <a className="prototype-link" href="./roadshow.html">产品路演</a>}
+            {(publicExhibit || reviewEdition) && <a
+              className="prototype-link"
+              href={publicExhibit ? "./roadshow.html" : "https://wattson-law.github.io/fluffy-roundtable/roadshow.html"}
+              rel="noreferrer" referrerPolicy="no-referrer"
+            >产品路演</a>}
           </div>
           {!question && <header className="community-title">
             <h1>阅读广场</h1>

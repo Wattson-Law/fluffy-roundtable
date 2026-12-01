@@ -49,7 +49,7 @@ def interact(site,invite,channel):
                     count+=1
                     if count>1: route.abort(); return
                 route.continue_()
-            ctx.route(endpoint,guard); check_journey(ctx,origin+'/',live=True); assert count==1
+            ctx.route(endpoint,guard); check_journey(ctx,origin+'/',live=True,hosted_pitch=True); assert count==1
         finally: ctx.close(); b.close()
 
 if __name__=='__main__':

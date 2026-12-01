@@ -12,6 +12,11 @@ from reading_journey import check_journey
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = '/fluffy-roundtable/'
+class LocalPagesServer(http.server.ThreadingHTTPServer):
+    # A cold browser opens parallel sockets for the character art. Python 3.12's
+    # default queue of five can refuse a burst before any HTTP handler sees it.
+    request_queue_size = 64
+
 class Pages(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self.path.startswith(PREFIX):
@@ -26,6 +31,15 @@ def check(browser, base, width, shots):
     page.on('console', lambda m: errors.append((m.text,m.location)) if m.type=='error' else None)
     ctx.on('request', lambda r: requests.append((r.method,r.url)))
     ctx.on('response', lambda r: bad.append((r.status,r.url)) if r.status>=400 else None)
+    release=ctx.request.get(base+'release.json',max_redirects=0); assert release.ok
+    metadata=release.json(); assert metadata.get('product')=='fluffy-roundtable' and 'review' in metadata
+    receipt=metadata['review']; expected_url=receipt['origin'] if receipt else None
+    if receipt: assert receipt['revision']==metadata['revision'] and receipt['workflowRun']==metadata['workflowRun'] and re.fullmatch('[0-9a-f]{64}',receipt['artifact'])
+    def entry_on(p):
+        entry=p.locator('a[data-judge-entry]'); expect(entry).to_have_count(1 if receipt else 0)
+        if receipt:
+            expect(entry).to_have_attribute('href',expected_url); expect(entry).to_have_attribute('rel','noreferrer')
+            expect(entry).to_have_attribute('referrerpolicy','no-referrer')
     page.goto(base); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
     expect(page.get_by_role('button', name='打开毛茸茸小屋')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
@@ -36,6 +50,7 @@ def check(browser, base, width, shots):
     page.go_back(); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
     page.get_by_role('link',name='产品路演').click()
     expect(page.get_by_role('heading',level=1)).to_contain_text('来窗边坐坐')
+    entry_on(page); presenter=ctx.new_page(); presenter.goto(base+'presenter.html'); entry_on(presenter); presenter.close()
     if shots: page.screenshot(path=shots/f'pitch-{width}.png')
     page.get_by_role('link',name='角色原画',exact=True).click()
     gallery=page.locator('#artbook'); expect(gallery.locator('article')).to_have_count(4)
@@ -93,7 +108,7 @@ if __name__=='__main__':
     if args.base:
         run(args.base)
     else:
-        with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Pages,directory=str(ROOT/'dist/pages'))) as server:
+        with LocalPagesServer(('127.0.0.1',0),functools.partial(Pages,directory=str(ROOT/'dist/pages'))) as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True); worker.start()
             try: run(f'http://127.0.0.1:{server.server_port}'+PREFIX)
             finally: server.shutdown(); worker.join()

@@ -27,6 +27,12 @@
 4. [GitHub Actions 设置](https://github.com/Wattson-Law/fluffy-roundtable/settings/secrets/actions)：仓库 **Variables** `REVIEW_SITE_URL`（完整 HTTPS origin）、`REVIEW_PUBLIC_HOST`（单独指定、不带路径的评委域名）；`reading-review` 环境 **Secrets** `REVIEW_SSH_HOST`、`REVIEW_SSH_KEY`（上面的专用私钥）、`REVIEW_KNOWN_HOSTS`（核实的主机公钥行）、`REVIEW_INVITE`（同服务器）。保护 `main` 和生产环境，PR 只运行无密钥验证。
 5. [Deploy live reading service](https://github.com/Wattson-Law/fluffy-roundtable/actions/workflows/service.yml) → Run workflow → main。Actions 在 Linux 编译、打包，**从解包后的产物**用替身跑浏览器，再向同一台服务器投递同一包。公网检查单独匹配确切域名、版本和包指纹，检查邀请门、拒绝其他来源的写入，再由浏览器在产品里完成一条真实回复。配置缺失或验收失败不会宣布上线。原 Render 模板仅作历史留档，不需要创建 Render 资源或绑定支付方式。
 
+## 两个入口怎样一起发布
+
+- 未配置评委站时，公开站照常发布，访客不用登录。配置后，`main` 的同一次发布先验评委站，再构建公开的介绍页和主讲人页：两页上的「受邀评委：进入在线伴读」指向同一个已验收的 HTTPS 域名。只有版本号、包指纹和本次运行都能对应，才发布这个链接。
+- 如果评委站部署或公网试聊失败，正常回退路径只发布无评委链接的观众版；若发布本身中断或失败，之前的公开版本可能仍在。需要撤下旧入口时，手动运行 [Publish product roadshow](https://github.com/Wattson-Law/fluffy-roundtable/actions/workflows/pages.yml) 的 `main` 备用发布，不需要模型或服务器密钥。
+- 验证公开站：查看 `release.json` 的 `revision`、`workflowRun` 和 `review`。没有评委入口时 `review` 为 `null`；有入口时仅含站点、版本、包指纹和运行编号。工作流从实际 Pages 网址用桌面和手机宽度走一遍。评委首页的「产品路演」能返回公开介绍；跨站链接不会携带来路、口令、阅读记录或小记。邀请仍须私下发给评委。
+
 ## 额度、隐私与回退
 
 - 访客使用 `judge`，用单独的私密渠道收口令。读过的文章不是人物画像；临时阅读上下文和用户点名记录的小记仍按产品规则保存在浏览器。没有新建服务器画像库。没有专用知乎许可时，提供编辑室原创文章，不冒充实时热榜。

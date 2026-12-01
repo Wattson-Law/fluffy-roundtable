@@ -19,7 +19,7 @@ def say(room, text):
     room.get_by_role('textbox', name='我也说一句').fill(text)
     btn(room, '发送消息').click()
 
-def check_journey(ctx, base, *, live=False, shots=None, width=1280):
+def check_journey(ctx, base, *, live=False, shots=None, width=1280, hosted_pitch=False):
     errors = []
     posts = []
     def visit():
@@ -29,6 +29,10 @@ def check_journey(ctx, base, *, live=False, shots=None, width=1280):
         p.goto(base, wait_until='domcontentloaded'); return p
     p = visit()
     expect(p.get_by_role('heading', level=1)).to_have_text('阅读广场')
+    if hosted_pitch:
+        pitch=p.get_by_role('link',name='产品路演',exact=True)
+        expect(pitch).to_have_attribute('href','https://wattson-law.github.io/fluffy-roundtable/roadshow.html')
+        expect(pitch).to_have_attribute('referrerpolicy','no-referrer')
     dock = btn(p, '打开毛茸茸小屋'); expect(dock).to_be_visible()
     bounds = dock.bounding_box(); assert bounds and bounds['x'] > width/2
     btn(p, '编辑推荐').click()
