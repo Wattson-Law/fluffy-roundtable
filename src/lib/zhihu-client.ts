@@ -8,6 +8,7 @@
  *  - 所有数据真实，不造假；失败时由上层降级为空列表 + 友好提示，绝不白屏（§5.3）
  */
 import "server-only";
+import { liveReviewFeed, reviewBudget, reviewDeployment } from "./review-service";
 import { configuredZhihuCli, readLocalZhihu } from "./zhihu-local-reader";
 import { TTL, cached, normalizeQuery, setTtlMultiplier } from "./cache";
 import type { HotItem, QuotaState, ZhihuItem, ZhihuRawItem } from "@/types";
@@ -34,6 +35,7 @@ function headers(): HeadersInit {
 }
 
 async function get<T>(path: string, params: Record<string, string | number>): Promise<T> {
+  if (reviewDeployment() && (!liveReviewFeed() || !reviewBudget.catalog.take())) throw new Error("线上书单本轮暂不可用");
   if (!SECRET && localCli) return (await readLocalZhihu(localCli, path, params)) as T;
   if (!SECRET) throw new Error("ZHIHU_ACCESS_SECRET 未配置");
   const qs = new URLSearchParams(
@@ -41,6 +43,7 @@ async function get<T>(path: string, params: Record<string, string | number>): Pr
   ).toString();
   const res = await fetch(`${BASE}${path}${qs ? `?${qs}` : ""}`, {
     headers: headers(),
+    redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });

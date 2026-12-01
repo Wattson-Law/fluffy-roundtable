@@ -6,6 +6,10 @@
 - **本机预演**（Node 24）：`npm ci --prefix roadshow`，`node roadshow/build.mjs`，`node --test scripts/pages.test.mjs`。用 `python -m http.server 4173 --bind 127.0.0.1 --directory dist/pages` 启动后打开 `http://127.0.0.1:4173/`。互动书架需要通过 HTTP 打开；双击解压得到的 `window-seat.html` 才是无需服务的断网试聊。
 - **端到端复验**：安装 Python Playwright 和 Chromium 后，`python scripts/verify_pages.py`。Windows 可加 `--channel msedge`，截图可用 `--shots tmp/roadshow-qa`。脚本将产物挂在仓库同名子路径，测试桌面 / 手机宽度下的原句、群聊、掌控卡、刷新回看、试读搜索与匿名试聊入口，并拒绝外部访问、API 请求、资源加载错误或浏览器异常。
 
+## 评委：在线模型
+
+[在线服务部署与验收](../docs/live-service.md)。只有独立部署的评委站会向专用模型发送确认过的请求。本页原有 Pages 发布与离线备用不变。
+
 ## 主讲人：在同一首页演示真实服务
 
 Node 24，正式项目安装依赖后执行 `npm run dev:reading`，打开 `http://127.0.0.1:3100/`。只监听本机。环境文件用项目原有 `.env.development.local` / `.env.local`；独立工作区可用 `FLUFFY_LOCAL_CONFIG_DIR` 指向已有配置目录，不要复制密钥到公开工程。知乎优先使用已配置的服务端凭据；Windows 演示启动器也能使用已登录的官方知乎 CLI（其它平台可设置 `ZHIHU_CLI_PATH` 为它的绝对路径）。只映射公共热榜、检索与额度，沿用原有缓存；不获取个人关注、收藏或密钥。未连上时显示原创试读。个人模型只在本机开发模式启用，不要把这个服务转发到公网。

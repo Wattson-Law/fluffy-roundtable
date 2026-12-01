@@ -1,7 +1,7 @@
 "use client";
 import { UserRound, BookHeart, Search, History } from "lucide-react";
 import { useState } from "react";
-import { publicExhibit } from "@/lib/public-exhibit";
+import { editorialCatalog } from "@/lib/public-exhibit";
 export function TopSearchBar({
   onSearch,
   onHome,
@@ -36,8 +36,8 @@ export function TopSearchBar({
         >
           <Search size={15} />
           <input
-            aria-label={publicExhibit ? "搜索试读文章" : "搜索知乎问题"}
-            placeholder={publicExhibit ? "搜索编辑室文章" : "搜一篇想读的问题"}
+            aria-label={editorialCatalog ? "搜索试读文章" : "搜索知乎问题"}
+            placeholder={editorialCatalog ? "搜索编辑室文章" : "搜一篇想读的问题"}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sampleItems } from "@/lib/reading-samples";
-import { publicExhibit } from "@/lib/public-exhibit";
+import { editorialCatalog } from "@/lib/public-exhibit";
 import type { ZhihuItem } from "@/types";
 
 type View = { kind: "home" } | { kind: "sample"; item: ZhihuItem } | { kind: "search"; term: string };
@@ -21,7 +21,7 @@ export function useArticleView() {
       setSheet({ ...homeSheet, question: view.item.title, sample: true, answers: [view.item] }); return;
     }
     const question = view.term;
-    if (publicExhibit) {
+    if (editorialCatalog) {
       setSheet({ ...homeSheet, question, sample: true, answers: sampleItems.filter(item => (item.title + item.contentText).includes(question)) });
       return;
     }

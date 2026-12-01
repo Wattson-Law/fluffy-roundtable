@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUpRight, BookOpen, Check, Radio } from "lucide-react";
 import { HotFeedList } from "./HotFeedList";
-import { publicExhibit } from "@/lib/public-exhibit";
+import { editorialCatalog, publicExhibit } from "@/lib/public-exhibit";
 import { sampleItems } from "@/lib/reading-samples";
 import type { HotItem, ZhihuItem } from "@/types";
 
@@ -11,7 +11,7 @@ export function CommunityFeed({ tab, onTab, hot, loading, live, quotaNote, readU
   hot: HotItem[]; loading: boolean; live: boolean; quotaNote: string; readUrls: Set<string>;
   onHot: (item: HotItem) => void; onSample: (item: ZhihuItem) => void;
 }) {
-  const showHot = tab === "hot" && !publicExhibit && (loading || live);
+  const showHot = tab === "hot" && !editorialCatalog && (loading || live);
   return (
     <section className="community-feed" aria-label="阅读信息流">
       <header className="feed-heading">
@@ -20,12 +20,12 @@ export function CommunityFeed({ tab, onTab, hot, loading, live, quotaNote, readU
           <button aria-pressed={tab === "hot"} onClick={() => onTab("hot")}><Radio size={15} />知乎热榜</button>
         </div>
         <small title={quotaNote || undefined}><i className={live && tab === "hot" ? "live" : ""} />
-          {publicExhibit ? "本机接话" : tab === "editors" ? "编辑室原创" : loading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
+          {publicExhibit ? "本机接话" : editorialCatalog || tab === "editors" ? "编辑室原创" : loading ? "正在取书" : live ? "实时书单" : "暂未连上书单"}
         </small>
       </header>
       {showHot ? <HotFeedList items={hot} loading={loading} onOpen={onHot} /> : <>
         <p className="feed-source">{tab === "hot"
-          ? publicExhibit ? "公开版不连接实时热榜。下面是编辑室原创，不按热度排名。" : "这次没有取到实时榜单。先翻翻编辑室的文章，不算作今日热榜。"
+          ? editorialCatalog ? "这一版不连接实时热榜。下面是编辑室原创，不按热度排名。" : "这次没有取到实时榜单。先翻翻编辑室的文章，不算作今日热榜。"
           : "看山编辑室的原创文章，不是知乎用户的回答。"}</p>
         <div className="editorial-stream sample-shelf">
           {sampleItems.slice().reverse().map(item => <article className="community-story" key={item.id}>

@@ -11,9 +11,10 @@ const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
 
 // The individual test credential must never follow an article-provider URL, a client URL or a redirect.
 export const PET_ENDPOINT = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
+const hostedEndpoints = { deepseek: "https://api.deepseek.com", bailian: "https://dashscope.aliyuncs.com/compatible-mode/v1" } as const;
 export async function requestPetReply(
   p: PetPacket,
-  config: { key: string; model: string },
+  config: { key: string; model: string; provider?: keyof typeof hostedEndpoints },
   signal: AbortSignal,
   send: typeof fetch = fetch,
 ): Promise<PetReply | null> {
@@ -23,7 +24,8 @@ export async function requestPetReply(
   if (fact && !p.reading) throw new Error("no_reading");
   const timeout = AbortSignal.timeout(22_000);
   try {
-    const r = await send(PET_ENDPOINT + "/chat/completions", {
+    const endpoint = config.provider ? hostedEndpoints[config.provider] : PET_ENDPOINT;
+    const r = await send(endpoint + "/chat/completions", {
       method: "POST",
       redirect: "error",
       cache: "no-store",
@@ -36,7 +38,7 @@ export async function requestPetReply(
         model: config.model,
         messages: petMessages(p, plan),
         response_format: { type: "json_object" },
-        enable_thinking: false,
+        ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
         max_tokens: 400,
       }),
     });

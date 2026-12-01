@@ -18,6 +18,8 @@
 
 **两个入口不是两套产品。** 公开 Pages 复用正式首页、小屋、聊天与档案，在浏览器使用原创文章和本机接话；不冒充实时热榜或在线模型。**主讲人本机**用 `npm run dev:reading` 打开同一套界面，已配置时可用真实知乎和 DeepSeek。设置、发布与验证见[演示运行手册](roadshow/README.md)；[两桌匿名试聊 ZIP](docs/reader-trial/window-seat.zip?raw=true)是单独的断网备用。
 
+**评委在线版**：用同一首页和四位伙伴，通过[服务部署工作流](https://github.com/Wattson-Law/fluffy-roundtable/actions/workflows/service.yml)发布到受邀访问的服务器；与 Pages 的本机接话区分。评委网址只以 `deploy` 作业通过后的摘要为准。[首次开通、口令与公网验收](docs/live-service.md)。
+
 ## 产品总设计稿 v1.0｜先听懂，再接话
 
 [阅读总设计稿](docs/superpowers/specs/2026-11-24-intent-first-cabin-design.md) · [固定版本 `design-v1.0`](https://github.com/Wattson-Law/fluffy-roundtable/tree/design-v1.0)

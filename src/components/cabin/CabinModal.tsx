@@ -1,5 +1,5 @@
 "use client";
-import { readingHref } from "@/lib/public-exhibit";
+import { readingHref, reviewEdition } from "@/lib/public-exhibit";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, MessageSquare, Feather, X } from "lucide-react";
@@ -414,9 +414,9 @@ export function CabinModal({
                   <div className="reader-floor pet-test-floor">
                     <span
                       role="status"
-                      title={`本机测试 · ${chat.model}。只发本次同桌近几句；只有放上桌且这轮需要的选段才会一起发送。`}
+                      title={`${reviewEdition ? "评审展台" : "本机测试"} · ${chat.model}。只发本次同桌近几句；只有放上桌且这轮需要的选段才会一起发送。`}
                     >
-                      <i /> 在线联调 ·{" "}
+                      <i /> {reviewEdition ? "在线伙伴" : "在线联调"} ·{" "}
                       {chat.busy
                         ? "正在接话…"
                         : chat.floor === "reader"

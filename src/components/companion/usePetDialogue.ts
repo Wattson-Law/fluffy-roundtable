@@ -19,7 +19,9 @@ const reasons: Record<string, string> = {
   off_intent: "这句没有照你刚才想要的方式接话",
   ungrounded: "这句没能对回桌上的原文",
   no_reading: "这桌还没有共享原句",
-  offline: "未开启在线联调",
+  offline: "在线伙伴暂未开放",
+  invite_required: "展台口令已失效，请刷新页面重新进入",
+  review_limit: "展台本轮的在线对话名额已用完，请稍后再试",
 };
 /** Only Home owns this hook. The portable trial never imports a transport or queries status. */
 export function usePetDialogue() {

@@ -3,6 +3,7 @@
  * 纯规则生成，不额外烧 LLM 与知乎额度。
  */
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/review-service";
 import type { DialogueLine } from "@/types";
 
 export const runtime = "nodejs";
@@ -14,11 +15,13 @@ interface Body {
 }
 
 export async function POST(req: NextRequest) {
+  const input = await readJson(req, 16_384);
+  if (!input.ok) return NextResponse.json({error:"input"},{status:input.status});
   const {
     choiceId = "",
     choiceLabel = "",
     topicTitle = "",
-  } = ((await req.json().catch(() => ({}))) ?? {}) as Body;
+  } = (input.value ?? {}) as Body;
 
   if (
     typeof choiceId !== "string" ||

@@ -1,0 +1,30 @@
+# One free, single-instance Next service. GitHub Actions, not Render auto-deploy, chooses the revision.
+services:
+  - type: web
+    name: fluffy-roundtable-reading
+    runtime: node
+    plan: free
+    branch: main
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build
+    startCommand: ./node_modules/.bin/next start --hostname 0.0.0.0 --port "$PORT"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: NEXT_TELEMETRY_DISABLED
+        value: '1'
+      - key: FLUFFY_REVIEW_SERVICE
+        value: '1'
+      - key: NEXT_PUBLIC_REVIEW_EDITION
+        value: '1'
+      - key: NEXT_PUBLIC_REVIEW_FEED
+        value: editorial
+      - key: REVIEW_PROVIDER
+        value: deepseek
+      - key: REVIEW_MODEL_ID
+        sync: false
+      - key: REVIEW_MODEL_API_KEY
+        sync: false
+      - key: REVIEW_INVITE
+        sync: false

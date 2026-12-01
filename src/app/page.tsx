@@ -57,7 +57,7 @@ import { focusRound } from "@/lib/focused-round";
 import { PassageDialog } from "@/components/companion/PassageBookmark";
 import { readingForRoom } from "@/lib/table-reading";
 import { art } from "@/lib/art";
-import { publicExhibit } from "@/lib/public-exhibit";
+import { editorialCatalog, publicExhibit } from "@/lib/public-exhibit";
 import { sampleItems, sampleRound } from "@/lib/reading-samples";
 import type {
   HotItem,
@@ -105,7 +105,7 @@ export default function Home() {
     [live, setLive] = useState(false);
   const [quotaNote, setQuotaNote] = useState("");
   const { sample, question, answers, answersLoading, reason, openQuestion, openSample, home } = useArticleView();
-  const [feedTab, setFeedTab] = useState<"hot" | "editors">(publicExhibit ? "editors" : "hot");
+  const [feedTab, setFeedTab] = useState<"hot" | "editors">(editorialCatalog ? "editors" : "hot");
   const [history, setHistory] = useState<ReadingTrailItem[]>([]),
     [journal, setJournal] = useState<JournalEntry[]>([]),
     [book, setBook] = useState<Book>(emptyBook),
@@ -161,7 +161,7 @@ export default function Home() {
     window.addEventListener(STORE_EVENT, sync);
     window.addEventListener("storage", storage);
     const c = new AbortController();
-    if (publicExhibit) setHotLoading(false);
+    if (editorialCatalog) setHotLoading(false);
     else {
       void fetch("/api/zhihu/quota", { signal: c.signal })
         .then((r) => r.json())
@@ -285,8 +285,8 @@ export default function Home() {
       });
       return;
     }
-    if (publicExhibit) {
-      setError("路演版只能讨论书架上的试读原文。");
+    if (editorialCatalog) {
+      setError("这次展台可以讨论书架上的试读原文。");
       return;
     }
     reportReq.current?.abort();
@@ -365,7 +365,7 @@ export default function Home() {
   async function choose(c: { id: string; label: string }) {
     if (!room || choosing || room.committed) return;
     const t = room;
-    if (publicExhibit) {
+    if (editorialCatalog) {
       if (t.result) updateBook((b) => acceptChoice(b, t.key, c.label,
         { text: `那就把「${c.label}」记在这张卡上。`, microAction: t.result!.controlCard.microAction },
         Date.now(), t.turns.at(-1)?.id));

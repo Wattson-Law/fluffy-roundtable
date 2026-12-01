@@ -8,6 +8,7 @@
  * 5. LLM 不可用/超时/输出不合格 → 规则引擎兜底，永不白屏
  */
 import { NextRequest, NextResponse } from "next/server";
+import { readJson, reviewDeployment } from "@/lib/review-service";
 import { verifyFocus } from "@/lib/bookmarks";
 import { focusRound } from "@/lib/focused-round";
 import { shapeRoles } from "@/lib/companion";
@@ -78,7 +79,10 @@ function buildExtQuery(trail: ZhihuItem[], topicHint: string): string {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as Body;
+  const input = await readJson(req, 128 * 1024);
+  if (!input.ok) return NextResponse.json({error:"input"},{status:input.status});
+  const body = input.value as Body;
+  const canUseArticleModel = !reviewDeployment() && llmConfigured;
   // Only the selected public reading excerpts belong here. Local trial links and chat turns do not.
   const rawTrail = Array.isArray(body?.trail)
     ? body.trail
@@ -173,14 +177,14 @@ export async function POST(req: NextRequest) {
     controlCard: fallbackCard,
     meta: {
       llmUsed: false,
-      degraded: !llmConfigured,
-      note: llmConfigured ? undefined : "未配置 LLM，当前由规则引擎生成圆桌剧本",
+      degraded: !canUseArticleModel,
+      note: canUseArticleModel ? undefined : "未配置 LLM，当前由规则引擎生成圆桌剧本",
       trailCount: trail.length,
     },
   };
 
   /* ---------- 4. LLM 路径（成功才覆盖兜底） ---------- */
-  if (llmConfigured) {
+  if (canUseArticleModel) {
     const raw = await callLlm(mode, topicHint, pool, focus?.excerpt);
     if (!raw) {
       // 如实记录降级原因（余额不足 / 限流 / 超时），不假装用了 LLM

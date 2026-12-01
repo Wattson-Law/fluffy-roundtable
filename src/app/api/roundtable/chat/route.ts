@@ -1,4 +1,5 @@
 import "server-only";
+import { readJson, reviewAccess, reviewBudget, reviewDeployment, reviewSettings } from "@/lib/review-service";
 import { parsePetRequest } from "@/lib/pet-dialogue";
 import { planPetTurn } from "@/lib/pet-turn-plan";
 import { requestPetReply } from "@/lib/pet-model";
@@ -21,36 +22,32 @@ function localRequest(req: Request) {
     return false;
   }
 }
-function credentials() {
+function localCredentials() {
   if (process.env.NODE_ENV !== "development") return null;
   const key = process.env.QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY?.trim(),
     model = process.env.PET_CHAT_MODEL?.trim();
   return process.env.PET_CHAT_TEST === "1" && key && model ? { key, model } : null;
 }
 export function GET(req: Request) {
-  const c = localRequest(req) && credentials();
+  const denied = reviewAccess(req); if (denied) return denied;
+  const c = reviewDeployment() ? reviewSettings() : localRequest(req) && localCredentials();
   return json(c ? { enabled: true, model: c.model } : { enabled: false });
 }
 export async function POST(req: Request) {
-  if (!localRequest(req)) return json({ error: "local_only" }, 403);
-  const c = credentials();
+  const hosted = reviewDeployment();
+  const denied = reviewAccess(req); if (denied) return denied;
+  if (!hosted && !localRequest(req)) return json({ error: "local_only" }, 403);
+  const c = hosted ? reviewSettings() : localCredentials();
   if (!c) return json({ error: "offline" }, 503);
-  if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
-    return json({ error: "input" }, 415);
-  if (Number(req.headers.get("content-length")) > 16_384) return json({ error: "input" }, 413);
-  let p;
-  try {
-    const bytes = await req.arrayBuffer();
-    if (bytes.byteLength > 16_384) return json({ error: "input" }, 413);
-    p = parsePetRequest(JSON.parse(new TextDecoder().decode(bytes)));
-  } catch {
-    return json({ error: "input" }, 400);
-  }
+  const input = await readJson(req, 16_384);
+  if (!input.ok) return json({ error: "input" }, input.status);
+  const p = parsePetRequest(input.value);
   if (!p) return json({ error: "input" }, 400);
   const plan = planPetTurn(p);
   if (p.mode === "handoff" && plan.floor === "reader") return json({ source: "reader_floor" });
   if (!p.reading && plan.fact) return json({ error: "no_reading" }, 422);
   if (inFlight >= MAX_IN_FLIGHT) return json({ error: "busy" }, 429);
+  if (hosted && !reviewBudget.chat.take()) return json({error:"review_limit"},429);
   inFlight++;
   try {
     const reply = await requestPetReply(p, c, req.signal);
