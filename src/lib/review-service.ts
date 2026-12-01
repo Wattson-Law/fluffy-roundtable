@@ -1,7 +1,7 @@
 /** Server-side policy for a single, invite-only review instance. No reader identifiers or transcripts. */
 import { createHash, timingSafeEqual } from "node:crypto";
 type Env = Record<string, string | undefined>;
-export type ReviewProvider = "deepseek" | "bailian";
+export type ReviewProvider = "deepseek" | "bailian" | "token-plan";
 export const reviewDeployment = (e: Env = process.env) =>
   e.NODE_ENV === "production" && (e.RENDER === "true" || e.FLUFFY_REVIEW_SERVICE === "1");
 
@@ -22,9 +22,10 @@ function loopbackPreview(e: Env) {
 }
 export function reviewSettings(e: Env = process.env) {
   const provider = e.REVIEW_PROVIDER, key = e.REVIEW_MODEL_API_KEY?.trim(), model = e.REVIEW_MODEL_ID?.trim();
+  const validProvider = provider === "deepseek" || provider === "bailian" || provider === "token-plan";
   if (e.REVIEW_PREVIEW_ONLY === "1" || !reviewDeployment(e) || e.FLUFFY_REVIEW_SERVICE !== "1" || !origin(e) ||
       !validInvite(e) ||
-      (provider !== "deepseek" && provider !== "bailian") || !key || /^sk-sp-/i.test(key) ||
+      !validProvider || !key || (provider !== "token-plan" && /^sk-sp-/i.test(key)) ||
       key === e.QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY?.trim() || !model || !/^[\w.:-]{1,100}$/.test(model)) return null;
   return { provider: provider as ReviewProvider, model, key };
 }

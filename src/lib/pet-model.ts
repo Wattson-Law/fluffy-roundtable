@@ -11,7 +11,11 @@ const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
 
 // The individual test credential must never follow an article-provider URL, a client URL or a redirect.
 export const PET_ENDPOINT = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
-const hostedEndpoints = { deepseek: "https://api.deepseek.com", bailian: "https://dashscope.aliyuncs.com/compatible-mode/v1" } as const;
+const hostedEndpoints = {
+  deepseek: "https://api.deepseek.com",
+  bailian: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "token-plan": PET_ENDPOINT,
+} as const;
 export async function requestPetReply(
   p: PetPacket,
   config: { key: string; model: string; provider?: keyof typeof hostedEndpoints },
