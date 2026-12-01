@@ -1053,3 +1053,23 @@
 .reading-mast nav button[aria-label^="猫咖手账"] span {
   display: inline;
 }
+
+@media (min-width: 761px) {
+  .reading-side {
+    position: sticky;
+    top: 76px;
+  }
+}
+
+@media (max-width: 640px) {
+  .stamp-row { grid-template-columns: 1fr; }
+  .stamp-row > div {
+    display: grid;
+    grid-template-columns: 45px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+  }
+  .stamp-row img { grid-row: span 2; }
+  .reading-feed:has(.reader-article) { padding-bottom: 180px; }
+  .reading-app:has(.sentence-picker, .clip-action) .window-dock { display: none; }
+}

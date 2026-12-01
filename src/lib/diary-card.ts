@@ -237,7 +237,7 @@ function paintMiniSummary(ctx: CanvasRenderingContext2D, data: DiaryCardData) {
 function paintPetStamp(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
   const stampLabel = data.day.petStamp?.label ?? data.summary.petNotes[0]?.stamp ?? "糯糯手账";
   const cx = W - PAD - 34,
-    cy = 600;
+    cy = 578;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-0.14);
@@ -274,11 +274,11 @@ function paintFooter(ctx: CanvasRenderingContext2D): void {
   ctx.strokeStyle = "rgba(122,107,92,0.18)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(PAD, 646);
-  ctx.lineTo(W - PAD, 646);
+  ctx.moveTo(PAD, 627);
+  ctx.lineTo(W - PAD, 627);
   ctx.stroke();
-  label(ctx, "毛茸茸圆桌 · 糯糯手账", W / 2, 663, 10.5, SOFT_INK, "center", 500);
-  label(ctx, "本地生成 · 不上传", W - PAD, 663, 9, "rgba(124,107,92,0.6)", "right");
+  label(ctx, "毛茸茸圆桌 · 糯糯手账", PAD, 650, 12, "#7c6b5b", "left", 500);
+  label(ctx, "本地生成 · 不上传", W - PAD, 650, 11, "#7c6b5b", "right");
 }
 
 export function paintDiaryCard(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {
@@ -288,7 +288,7 @@ export function paintDiaryCard(ctx: CanvasRenderingContext2D, data: DiaryCardDat
   const afterTags = paintTags(ctx, data);
   paintReflection(ctx, data, afterTags);
   paintMiniSummary(ctx, data);
-  if (data.portrait) ctx.drawImage(data.portrait, W - PAD - 104, 536, 104, 104);
+  if (data.portrait) ctx.drawImage(data.portrait, W - PAD - 92, 529, 92, 92);
   else paintPetStamp(ctx, data);
   paintFooter(ctx);
 }

@@ -59,10 +59,12 @@ export function RoomScene({
       role="group"
       aria-label={!speaker ? "看山在桌边，伙伴们来到小屋" : `四位伙伴同桌。${label}`}
     >
-      <span className="scene-label" data-speaker={speaker ?? "gather"} aria-hidden="true">
-        <i />
-        {label}
-      </span>
+      {(!alive || !speaker || speaker === "user") && (
+        <span className="scene-label" data-speaker={speaker ?? "gather"} aria-hidden="true">
+          <i />
+          {label}
+        </span>
+      )}
       <Entrance settled={settled || !!speaker || !!reduced} />
       <div
         className="table-ensemble"
