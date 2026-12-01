@@ -7,6 +7,7 @@ import postcss from 'postcss';
 import tailwind from 'tailwindcss';
 import prefix from 'autoprefixer';
 import { unzipSync, strFromU8 } from 'fflate';
+import { exhibitOriginals } from './sketchbook.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = path.resolve(here, '..');
@@ -41,8 +42,8 @@ await writeFile(out('index.html'),`<!doctype html><html lang="zh-CN"><head>${hea
 // Preserve older /app/?sample=... bookmarks on project Pages and custom domains, without a second store or app.
 await writeFile(out('app/index.html'),`<!doctype html><html lang="zh-CN"><head>${head}<link rel="icon" href="../media/fox.webp"><title>前往阅读广场</title><script defer src="./legacy-entry.js"></script></head><body><a href="../">进入模拟知乎首页</a></body></html>`);
 await writeFile(out('app/legacy-entry.js'),`const home = new URL('../', location.href); home.search = location.search; home.hash = location.hash; location.replace(home);`);
-await copyFile(path.join(here,'index.html'),out('roadshow.html'));
-for(const p of ['presenter.html','roadshow.css']) await copyFile(path.join(here,p),out(p));
+await writeFile(out('roadshow.html'),await exhibitOriginals(await readFile(path.join(here,'index.html'),'utf8'),src,out));
+for(const p of ['presenter.html','roadshow.css','sketchbook-viewer.js']) await copyFile(path.join(here,p),out(p));
 const mediaHome='docs/visual-target-v6.1';
 const media={'room.webp':`${mediaHome}/source/assets/小屋/room.webp`,'table.webp':'assets/cabin-v2/round-table-watercolor.webp','cabin.png':`${mediaHome}/media/cabin.png`,'walkthrough.mp4':`${mediaHome}/media/walkthrough.mp4`};
 for(const pet of ['cat','owl','dog','fox']) media[`${pet}.webp`]=`${mediaHome}/source/assets/对话/${pet}0.webp`;

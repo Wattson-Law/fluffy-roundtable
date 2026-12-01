@@ -53,3 +53,26 @@ test('the normal standalone client does not require process or silently enter ex
     assert.equal(scope.voice.readingHref('/?sample=test'),exhibit?'?sample=test':'/?sample=test');
   }
 });
+
+test('the introduction visibly indexes the four approved design sheets, twelve actions and three original transitions', async () => {
+  const pitch = await text('roadshow.html');
+  assert.ok(pitch.includes('id="artbook"'), 'the character art is missing from the introduction');
+  assert.ok(pitch.includes('href="#artbook"'), 'the gallery must be reachable from the introduction navigation');
+  const same = async (published, original) => assert.ok((await readFile(path.join(site,published))).equals(await readFile(path.join(root,original))),original);
+  for (const pet of ['liukanshan','ginger-cat','owl','shiba']) {
+    for (const [kind, original] of [['views',`assets/turnarounds/${pet}-turnaround-sheet.png`],['actions',`assets/action-poses/v1/previews/${pet}.png`]]) {
+      const png=`media/sketchbook/${pet}-${kind}.png`, preview=`media/sketchbook/${pet}-${kind}.webp`;
+      assert.ok(pitch.includes(`href="${png}"`) && pitch.includes(`src="${preview}"`), 'missing preview or original: '+pet+' '+kind);
+      await same(png,original); const statInfo=await stat(path.join(site,preview)); assert.ok(statInfo.size<110_000,preview);
+    }
+  }
+  for (const pose of ['liukanshan-writing','liukanshan-magnifier','liukanshan-reading','ginger-cat-sleeping','ginger-cat-walking','ginger-cat-chasing-butterfly','owl-flying','owl-thinking','owl-laughing','shiba-laughing','shiba-chasing-ball','shiba-resting']) {
+    const url=`media/sketchbook/${pose}.png`; assert.ok(pitch.includes(`href="${url}"`),pose);
+    await same(url,`assets/action-poses/v1/poses/${pose}.png`);
+  }
+  for (const name of ['01-open','03-speaker-handoff','02-card-and-close']) {
+    const url=`media/sketchbook/${name}.gif`; assert.ok(pitch.includes(`href="${url}"`));
+    assert.ok(!pitch.includes(`src="${url}"`),'motion must only play on request');
+    await same(url,`docs/visual-target-v6.1/media/${name}.gif`);
+  }
+});

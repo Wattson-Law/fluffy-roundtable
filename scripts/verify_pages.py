@@ -37,6 +37,22 @@ def check(browser, base, width, shots):
     page.get_by_role('link',name='产品路演').click()
     expect(page.get_by_role('heading',level=1)).to_contain_text('来窗边坐坐')
     if shots: page.screenshot(path=shots/f'pitch-{width}.png')
+    page.get_by_role('link',name='角色原画',exact=True).click()
+    gallery=page.locator('#artbook'); expect(gallery.locator('article')).to_have_count(4)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    first=gallery.locator('article').first; first.locator('summary').click()
+    expect(first.locator('details[open]')).to_be_visible(); expect(first.get_by_role('link',name='查看刘看山伏案写字原图')).to_be_visible()
+    for img in gallery.locator('img:visible').all():
+        img.scroll_into_view_if_needed(); expect(img).to_have_js_property('complete',True); assert img.evaluate('img=>img.naturalWidth')>0
+    if shots: gallery.screenshot(path=shots/f'artbook-{width}.png')
+    assert not [url for _,url in requests if '/media/sketchbook/' in url and url.endswith(('.png','.gif'))], 'originals/motion must load only on request'
+    opener=first.get_by_role('link',name='放大刘看山三视图'); opener.click()
+    preview=page.get_by_role('dialog',name='画稿与动效预览'); expect(preview).to_be_visible()
+    expect(preview.locator('img')).to_have_js_property('naturalWidth',2048)
+    expect(page).to_have_url(base+'roadshow.html#artbook'); page.keyboard.press('Escape'); expect(preview).to_have_count(0); expect(opener).to_be_focused()
+    page.get_by_role('link',name='看山开屋，伙伴入场',exact=False).click(); expect(preview).to_be_visible()
+    expect(preview.locator('img')).to_have_js_property('naturalWidth',432); preview.get_by_role('button',name='回到简介').click()
+    expect(page.locator('#sheet-viewer img')).not_to_have_attribute('src',re.compile('.+'))
     page.get_by_role('link',name='带一句话去圆桌').click()
     article=page.locator('article[data-read-index]').first
     article.get_by_role('button',name='逐句挑选',exact=True).click()
