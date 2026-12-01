@@ -194,7 +194,7 @@ function poolToPrompt(pool: TaggedPool): string {
   if (pool.ext.size)
     secs.push("## 站外客观素材\n" + [...pool.ext].map(([t, i]) => fmt(t, i)).join("\n\n"));
   if (pool.fresh.size)
-    secs.push("## 柴犬二次检索候选池\n" + [...pool.fresh].map(([t, i]) => fmt(t, i)).join("\n\n"));
+    secs.push("## 摇摇二次检索候选池\n" + [...pool.fresh].map(([t, i]) => fmt(t, i)).join("\n\n"));
   return secs.join("\n\n");
 }
 
@@ -202,7 +202,7 @@ const SYSTEM_PROMPT = `你是「毛茸茸圆桌」的剧本生成器。四只小
 
 共用人设：
 ${personaNotes}
-本轮是读者选择的文章导读，不是自由插话：猫接开场，不给建议；猫头鹰核对原文；柴犬在材料允许时补充评论区的不同经验，不替读者攻击作者；看山收拢、把决定还给读者。
+本轮是读者选择的文章导读，不是自由插话：糯糯接开场，不给建议；圆咕核对原文；摇摇在材料允许时补充评论区的不同经验，不替读者攻击作者；看山收拢、把决定还给读者。
 
 铁律：
 1. 口径永远是「它没在回答你此刻的问题」，绝对不能说某篇知乎回答写得烂、没价值、是垃圾。
@@ -363,7 +363,7 @@ export function sanitizeDialogues(raw: LlmRaw, pool: TaggedPool): DialogueLine[]
     if (!speaker || !text) continue;
     // 红线 1：绝不贬低知乎内容
     if (/(写得烂|写得差|毫无价值|没有价值|垃圾回答|质量差)/.test(text)) continue;
-    // 红线 2：呼噜猫首句零建议
+    // 红线 2：糯糯首句零建议
     if (speaker === "purr_cat" && /(不过|但是|你可以|建议你|应该先|你应该|你最好|你得先|你必须|不妨先|试着去)/.test(text)) continue;
     // 红线 3：不承诺剩下都没问题
     if (/(剩下的都没问题|其他都没问题)/.test(text)) continue;

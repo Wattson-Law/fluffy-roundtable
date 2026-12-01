@@ -2,6 +2,7 @@ import { isPet, type PetPacket, type PetReply } from "./pet-dialogue.ts";
 import { sentenceChoices } from "./bookmarks.ts";
 import { petMessages } from "./pet-personas.ts";
 import { planPetTurn, addsToTable, prescribesTask } from "./pet-turn-plan.ts";
+import { isValidSticker } from "./sticker-pack.ts";
 
 // Strip only a separate, trailing animal sound from ordinary chat, never a quoted source.
 const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
@@ -77,10 +78,13 @@ export async function requestPetReply(
     if (fact && p.reading) {
       const ev = obj.evidence,
         excerpt = p.reading.excerpt;
+      // 贴纸只是装饰：未知 ID 静默丢弃，绝不让一句好好的回复失败。
+      const sticker = isValidSticker(obj.sticker) ? obj.sticker : undefined;
       if (ev === null)
         return {
           speaker: obj.speaker,
           text: "桌上这段没有写清这一点，我不能替作者补。可以回到正文，点「逐句挑选」，把提到它的那句带来。",
+          ...(sticker ? { sticker } : {}),
         };
       const spans = sentenceChoices(excerpt);
       const exact =
@@ -98,7 +102,11 @@ export async function requestPetReply(
         purr_cat: "我陪你再看一眼这句",
         kanshan: "我们先把原句留在这里",
       };
-      return { speaker: obj.speaker, text: `${lead[speaker]}：「${ev}」` };
+      return {
+        speaker: obj.speaker,
+        text: `${lead[speaker]}：「${ev}」`,
+        ...(sticker ? { sticker } : {}),
+      };
     }
     const raw = typeof obj.text === "string" ? obj.text.trim() : "";
     if (!raw || raw.length > 240) throw new Error("invalid_reply");
@@ -108,7 +116,8 @@ export async function requestPetReply(
     if (!text) throw new Error("invalid_reply");
     if (p.mode === "reader" && floor === "support" && prescribesTask(text))
       throw new Error("off_intent");
-    return { speaker: obj.speaker, text };
+    const sticker = isValidSticker(obj.sticker) ? obj.sticker : undefined;
+    return { speaker: obj.speaker, text, ...(sticker ? { sticker } : {}) };
   } catch (e) {
     if (signal.aborted) throw new Error("cancelled");
     if (timeout.aborted || (e as Error)?.name === "TimeoutError") throw new Error("timeout");

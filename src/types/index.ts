@@ -46,7 +46,7 @@ export interface ZhihuItem {
   authoritylevel: number;
   voteUpCount: number;
   commentCount: number;
-  /** 精选评论——护短柴犬挖「反方打脸声音」的数据源 */
+  /** 精选评论——摇摇挖「反方打脸声音」的数据源 */
   comments: string[];
   editTime?: number;
   contentType?: string;
@@ -109,6 +109,35 @@ export interface JournalEntry {
   catBadgeTheme: CatBadgeTheme;
   catBadgeName: string;
   sources: { title: string; author: string; url: string }[];
+  /** 读者自己认领的心情词，可空；旧存档没有这些字段也完全兼容。 */
+  emotionTags?: string[];
+  /** 读者写给自己的一句话。 */
+  reflection?: string;
+  /** 摘句来源的标题（没有书签时也可单独存在）。 */
+  sourceTitle?: string;
+  /** 毛茸茸圆桌盖下的一枚小印章。 */
+  petStamp?: PetStamp;
+}
+
+/** 四位伙伴留下的印章文案。 */
+export interface PetStamp {
+  speaker: Speaker;
+  label: string;
+  note: string;
+}
+
+/** 糯糯手账的一天：只存本地，按本地日期归档。 */
+export interface DiaryDay {
+  /** 本地日期，格式 YYYY-MM-DD。 */
+  date: string;
+  updatedAt: number;
+  quote?: string;
+  sourceTitle?: string;
+  emotionTags?: string[];
+  reflection?: string;
+  /** 当天读过的篇数；省略时由阅读历史推算。 */
+  readingCount?: number;
+  petStamp?: PetStamp;
 }
 
 /* ------------------------------------------------------------------ *

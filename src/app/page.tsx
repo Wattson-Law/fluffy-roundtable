@@ -32,7 +32,7 @@ import {
   pushTrail,
   rememberSeat,
   seatedRoom,
-  STORAGE_KEYS,
+  STORAGE_KEY_LIST,
   STORE_EVENT,
   updateBook,
 } from "@/lib/storage";
@@ -154,7 +154,7 @@ export default function Home() {
       setTemporary(memoryOnly());
     }
     function storage(e: StorageEvent) {
-      if (!e.key || STORAGE_KEYS.includes(e.key)) sync();
+      if (!e.key || STORAGE_KEY_LIST.includes(e.key)) sync();
     }
     sync();
     setReady(true); // The initial HTML is readable; do not offer buttons before their handlers are attached.

@@ -103,7 +103,7 @@ export function buildFallbackDialogues(
   const cue = titleCue(trail);
   const lines: DialogueLine[] = [];
 
-  /* 1. 呼噜猫：只接住情绪，零建议 */
+  /* 1. 糯糯：只接住情绪，零建议 */
   lines.push({
     speaker: "purr_cat",
     mood: "warm",
@@ -115,7 +115,7 @@ export function buildFallbackDialogues(
           : `你刚才那${CN[n] ?? n}篇我都跟着翻完了${cue ? `，尤其是「${cue}」` : ""}。有哪一句轻轻碰到了你，我都愿意坐这儿听。`,
   });
 
-  /* 2. 猫头鹰：拆解原文，带逐字引用 */
+  /* 2. 圆咕：拆解原文，带逐字引用 */
   const judged = trail.map((t) => ({ it: t, j: judge(t) }));
   const worst = judged.find((x) => x.j.span) ?? judged[0];
   if (worst) {
@@ -130,7 +130,7 @@ export function buildFallbackDialogues(
       mood: "glasses",
       text:
         mode === "topic_digest"
-          ? `呼噜猫先听着，我帮你把这几篇的原句摊开对了一遍。${worst.j.verdict}把作者的原话和情绪分开看，心里会稳当很多。`
+          ? `糯糯先听着，我帮你把这几篇的原句摊开对了一遍。${worst.j.verdict}把作者的原话和情绪分开看，心里会稳当很多。`
           : `别怪自己看晕了，我把原句逐条对了一遍：不是你没看懂，是它们没在回答你的问题。${worst.j.verdict}`,
       quoteRef: excerpt
         ? {
@@ -164,7 +164,7 @@ export function buildFallbackDialogues(
     });
   }
 
-  /* 3. 柴犬炸毛护短（插嘴） */
+  /* 3. 摇摇炸毛护短（插嘴） */
   const leadCount = judged.filter(
     (x) => detectLeadGen(`${x.it.title}${x.it.contentText}`).length,
   ).length;
@@ -192,7 +192,7 @@ export function buildFallbackDialogues(
       reason: "原帖精选评论",
     } } : {}),
   });
-  /* 3.5 呼噜猫按住柴犬，保留圆桌互动感 */
+  /* 3.5 糯糯按住摇摇，保留圆桌互动感 */
   lines.push({
     speaker: "purr_cat",
     mood: "happy",
@@ -202,7 +202,7 @@ export function buildFallbackDialogues(
   return lines;
 }
 
-/** 柴犬端出的真实好帖：从二次检索候选池挑，严格排除已读 */
+/** 摇摇端出的真实好帖：从二次检索候选池挑，严格排除已读 */
 export function pickCuratedSources(
   fresh: ZhihuItem[],
   trail: ZhihuItem[],

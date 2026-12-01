@@ -73,7 +73,7 @@ export function readListeningIntent(text: string, atDesk = false): ListeningInte
     )
       return { kind: "comments" };
     if (
-      /^(?:(?:这|那)(?:条新闻|个话题|件事|题))?(?:狗狗|柴犬|护短柴犬)?(?:你们?|大家)(?:怎么看|有什么想法|会怎么做|怎么想)(?:呢)?$/u.test(
+      /^(?:(?:这|那)(?:条新闻|个话题|件事|题))?(?:摇摇|狗狗|柴犬|护短柴犬)?(?:你们?|大家)(?:怎么看|有什么想法|会怎么做|怎么想)(?:呢)?$/u.test(
         command,
       )
     )

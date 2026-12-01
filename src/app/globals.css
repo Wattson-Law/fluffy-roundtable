@@ -39,7 +39,7 @@ body {
   overflow: hidden;
 }
 
-/* 猫头鹰高亮的原文证据句 */
+/* 圆咕高亮的原文证据句 */
 mark.evidence {
   background: linear-gradient(transparent 56%, rgba(232, 181, 74, 0.55) 56%);
   color: inherit;

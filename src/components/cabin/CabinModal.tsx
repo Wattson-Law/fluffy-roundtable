@@ -276,7 +276,7 @@ export function CabinModal({
             {personal && !started ? (
               <div className="gather-note window-welcome">
                 <small>
-                  <Feather size={13} /> 呼噜猫把椅子挪近了一点
+                  <Feather size={13} /> 糯糯把椅子挪近了一点
                 </small>
                 <p>来啦，坐会儿。今天过得怎么样？</p>
                 <span>不用先带一篇文章，心里挂着什么小事都可以慢慢说。</span>
@@ -383,7 +383,7 @@ export function CabinModal({
                     disabled={loading || !!draft.trim()}
                     onClick={article.onNext}
                   >
-                    {loading ? "看山正在翻阅原帖…" : "开聊 · 听呼噜猫说"}
+                    {loading ? "看山正在翻阅原帖…" : "开聊 · 听糯糯说"}
                     <ArrowRight size={17} />
                   </button>
                 )}

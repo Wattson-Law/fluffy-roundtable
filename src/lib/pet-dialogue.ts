@@ -7,7 +7,7 @@ export { readingForRoom };
 
 export const isPet = (s: unknown): s is Speaker =>
   s === "purr_cat" || s === "owl" || s === "shiba" || s === "kanshan";
-export type PetReply = { speaker: Speaker; text: string };
+export type PetReply = { speaker: Speaker; text: string; sticker?: string };
 export type PetPacket = {
   mode: "reader" | "handoff";
   reading?: TableReading;

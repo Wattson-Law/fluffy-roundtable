@@ -27,13 +27,35 @@ export type ReadingOfTurn = {
   term?: string;
   uncertain: boolean;
 };
-const vocative =
-  /(?:^|[，,。！!？?、：:；;\s]|我想听|可以请|让|请|想让)(?:一下)?(呼噜猫|猫猫|考据猫头鹰|猫头鹰|护短柴犬|柴犬|狗狗|刘看山|看山)(?=$|[，,。：:！!？?、\s]|来|你|能|可以|陪|帮|先|说|讲|给|听)/;
+// New display names first, then every familiar alias readers already type.
+const voiceAliases = [
+  "糯糯",
+  "呼噜猫",
+  "猫猫",
+  "橘猫",
+  "圆咕",
+  "考据猫头鹰",
+  "猫头鹰",
+  "摇摇",
+  "护短柴犬",
+  "柴犬",
+  "狗狗",
+  "看山",
+  "刘看山",
+] as const;
+const voiceName = voiceAliases.join("|");
+const vocative = new RegExp(
+  `(?:^|[，,。！!？?、：:；;\\s]|我想听|可以请|让|请|想让)(?:一下)?(${voiceName})(?=$|[，,。：:！!？?、\\s]|来|你|能|可以|陪|帮|先|说|讲|给|听)`,
+);
 const voices: Record<string, Speaker> = {
+  糯糯: "purr_cat",
   猫猫: "purr_cat",
   呼噜猫: "purr_cat",
+  橘猫: "purr_cat",
+  圆咕: "owl",
   猫头鹰: "owl",
   考据猫头鹰: "owl",
+  摇摇: "shiba",
   柴犬: "shiba",
   护短柴犬: "shiba",
   狗狗: "shiba",
@@ -101,8 +123,7 @@ export function correctedConcern(text: string): string | undefined {
 /** Project just an unambiguous correction. Extra requests and the on-device transcript stay intact. */
 export function affirmedCorrectionClause(text: string): string | undefined {
   const parts = correctionParts(text);
-  if (/^(?:猫猫|呼噜猫|猫头鹰|考据猫头鹰|狗狗|柴犬|看山|刘看山)$/.test(parts[0] ?? ""))
-    parts.shift();
+  if (new RegExp(`^(?:${voiceName})$`).test(parts[0] ?? "")) parts.shift();
   if (
     parts.length !== 2 ||
     !correction.test(parts[0]) ||

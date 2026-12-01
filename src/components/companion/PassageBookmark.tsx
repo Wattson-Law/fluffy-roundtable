@@ -24,7 +24,7 @@ export function BookmarkTicket({
     >
       <small>
         <Bookmark size={13} />
-        {verified ? "猫头鹰核对过的原句" : "你夹的那一句"}
+        {verified ? "圆咕核对过的原句" : "你夹的那一句"}
       </small>
       <q>{mark.excerpt}</q>
       <span className="ticket-foot">

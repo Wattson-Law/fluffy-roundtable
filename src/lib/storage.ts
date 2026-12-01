@@ -1,5 +1,5 @@
 "use client";
-import type { JournalEntry, ReadingTrailItem, ZhihuItem } from "@/types";
+import type { DiaryDay, JournalEntry, PetStamp, ReadingTrailItem, Speaker, ZhihuItem } from "@/types";
 import { isBookmark } from "./bookmarks.ts";
 import type { Book, Room } from "./companion.ts";
 import { normalizeMemories } from "./shared-memory.ts";
@@ -23,9 +23,19 @@ const LEGACY = "fr.readingTrail",
   HISTORY = "fr.readingHistory.v1",
   BOOK = "fr.companion.v1",
   JOURNAL = "fr.journalCats",
-  EPOCH = "fr.readingEpoch.v1";
+  EPOCH = "fr.readingEpoch.v1",
+  DIARY_DAYS = "fr.diaryDays.v1";
 export const STORE_EVENT = "fluffy-library-change";
-export const STORAGE_KEYS = [HISTORY, BOOK, JOURNAL, LEGACY, EPOCH];
+/** 手账按 key 访问，同时保留一个有序列表给 storage 事件比对。 */
+export const STORAGE_KEYS = {
+  history: HISTORY,
+  book: BOOK,
+  journal: JOURNAL,
+  trail: LEGACY,
+  epoch: EPOCH,
+  diaryDays: DIARY_DAYS,
+} as const;
+export const STORAGE_KEY_LIST: readonly string[] = Object.values(STORAGE_KEYS);
 // Quota/security failures may only shadow this document. A clear in a different tab
 // retires its shadow too, even if the page was suspended and missed the storage event.
 const documents = new WeakMap<Window, { epoch?: string | null; values: Map<string, string> }>();
@@ -353,9 +363,12 @@ export function clearCompanion() {
   );
   clearTrail();
 }
+function isSpeaker(v: unknown): v is Speaker {
+  return v === "purr_cat" || v === "owl" || v === "shiba" || v === "kanshan";
+}
 function validKeepsake(v: unknown): v is NonNullable<JournalEntry["keepsake"]> {
   return typeof v === "object" && v !== null && "speaker" in v &&
-    (v.speaker === "purr_cat" || v.speaker === "owl" || v.speaker === "shiba" || v.speaker === "kanshan") &&
+    isSpeaker(v.speaker) &&
     "text" in v && typeof v.text === "string" && v.text.trim().length > 0;
 }
 export function getJournal(): JournalEntry[] {
@@ -378,4 +391,108 @@ export function addJournal(
   write(JOURNAL, next);
   notify();
   return next;
+}
+
+/** 本地日期键，绝不用 UTC：读者手账上的“今天”就是他所在时区的今天。 */
+export function localDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear(),
+    m = String(date.getMonth() + 1).padStart(2, "0"),
+    d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+function validDayKey(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const parsed = new Date(`${v}T00:00:00`);
+  return Number.isFinite(parsed.getTime()) && localDateKey(parsed) === v;
+}
+function cleanTags(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const tags = Array.from(
+    new Set(
+      v
+        .filter((t): t is string => typeof t === "string")
+        .map((t) => t.trim().slice(0, 12))
+        .filter(Boolean),
+    ),
+  ).slice(0, 8);
+  return tags.length ? tags : undefined;
+}
+function cleanStamp(v: unknown): PetStamp | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const { speaker, label, note } = v as Partial<PetStamp>;
+  if (!isSpeaker(speaker) || typeof label !== "string" || !label.trim()) return undefined;
+  return {
+    speaker,
+    label: label.trim().slice(0, 24),
+    note: typeof note === "string" ? note.trim().slice(0, 160) : "",
+  };
+}
+function cleanText(v: unknown, max: number): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const text = v.trim();
+  return text ? text.slice(0, max) : undefined;
+}
+function normalizeDiaryDay(v: unknown): DiaryDay | null {
+  if (!v || typeof v !== "object") return null;
+  const day = v as Partial<DiaryDay>;
+  if (!validDayKey(day.date)) return null;
+  const tags = cleanTags(day.emotionTags),
+    stamp = cleanStamp(day.petStamp),
+    quote = cleanText(day.quote, 300),
+    sourceTitle = cleanText(day.sourceTitle, 120),
+    reflection = cleanText(day.reflection, 300);
+  const count =
+    Number.isFinite(day.readingCount) && Number(day.readingCount) >= 0
+      ? Math.min(999, Math.trunc(Number(day.readingCount)))
+      : undefined;
+  return {
+    date: day.date,
+    updatedAt: Number.isFinite(day.updatedAt) ? Number(day.updatedAt) : Date.now(),
+    ...(quote ? { quote } : {}),
+    ...(sourceTitle ? { sourceTitle } : {}),
+    ...(tags ? { emotionTags: tags } : {}),
+    ...(reflection ? { reflection } : {}),
+    ...(count !== undefined ? { readingCount: count } : {}),
+    ...(stamp ? { petStamp: stamp } : {}),
+  };
+}
+/** 旧存档里没有 fr.diaryDays.v1 时就是空数组；fr.journalCats 完全不受影响。 */
+export function getDiaryDays(): DiaryDay[] {
+  const raw = read<unknown>(DIARY_DAYS, []);
+  if (!Array.isArray(raw)) return [];
+  const byDate = new Map<string, DiaryDay>();
+  for (const item of raw) {
+    const day = normalizeDiaryDay(item);
+    if (day) byDate.set(day.date, day);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-120);
+}
+export function saveDiaryDay(day: DiaryDay): DiaryDay[] {
+  const normalized = normalizeDiaryDay(day);
+  if (!normalized) return getDiaryDays();
+  const next = [...getDiaryDays().filter((d) => d.date !== normalized.date), normalized]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-120);
+  write(DIARY_DAYS, next);
+  notify();
+  return next;
+}
+/** 今天的日记存在就合并，不存在就新建；返回落盘后的那一天。 */
+export function upsertTodayDiary(
+  patch: Partial<Omit<DiaryDay, "date" | "updatedAt">>,
+): DiaryDay {
+  const date = localDateKey(),
+    existing = getDiaryDays().find((d) => d.date === date);
+  const saved =
+    normalizeDiaryDay({ ...existing, ...patch, date, updatedAt: Date.now() }) ?? {
+      date,
+      updatedAt: Date.now(),
+      ...patch,
+    };
+  saveDiaryDay(saved);
+  return saved;
+}
+export function getTodayDiary(): DiaryDay | undefined {
+  const today = localDateKey();
+  return getDiaryDays().find((d) => d.date === today);
 }

@@ -39,7 +39,7 @@ export function CatJournalDrawer({
           <p className="muted">{entries.length ? `已收录 ${entries.length} 张 · 每张都是你亲自拍板留下的小凭证。` : "只收下你亲自拍板的卡片。一起翻过的原帖和那天的暖话，都会悄悄夹在里面。"}</p>
           {!entries.length ? (
             <div className="shelf-empty">
-              <img src={art.sleeping} alt="睡着的呼噜猫" />
+              <img src={art.sleeping} alt="睡着的糯糯" />
               <p>第一张卡片的位置，一直给你暖着。</p>
             </div>
           ) : (

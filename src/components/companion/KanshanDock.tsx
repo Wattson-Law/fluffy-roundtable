@@ -70,10 +70,10 @@ export function KanshanDock({
   return (
     <aside className="window-dock" aria-label="窗边伙伴">
       {invited && (
-        <section className="cat-note" aria-label="呼噜猫的便签" aria-live="polite">
+        <section className="cat-note" aria-label="糯糯的便签" aria-live="polite">
           <div className="note-label">
-            <img src={walkingCat.src} alt="呼噜猫踱过来送便签" />
-            呼噜猫留了一张便签
+            <img src={walkingCat.src} alt="糯糯踱过来送便签" />
+            糯糯留了一张便签
             <button aria-label="收起便签" onClick={onDismiss}>
               <X size={15} />
             </button>
@@ -81,7 +81,7 @@ export function KanshanDock({
           <p>有空聊两句吗？</p>
           <div>
             <button onClick={onNote}>
-              回猫猫一句 <ArrowUpRight size={13} />
+              回糯糯一句 <ArrowUpRight size={13} />
             </button>
             <button onClick={onDismiss}>先不聊</button>
           </div>

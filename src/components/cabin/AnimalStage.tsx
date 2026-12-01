@@ -120,7 +120,7 @@ export function Sources({ sources }: { sources: CuratedSource[] }) {
   if (!sources.length) return null;
   return (
     <div className="source-list">
-      <small>柴犬找到的其他声音 · {sources.length} 篇</small>
+      <small>摇摇找到的其他声音 · {sources.length} 篇</small>
       {sources.map((s) => (
         <a href={readingHref(s.url)} key={s.url} target="_blank" rel="noreferrer">
           <strong>{s.title} ↗</strong>

@@ -133,7 +133,7 @@ export function ReadingNotebook({
                   ))}
               {(tab === "reading" ? !history.length : !chats.length) && (
                 <div className="shelf-empty">
-                  <img src={art.sleeping} alt="呼噜猫正在打盹" />
+                  <img src={art.sleeping} alt="糯糯正在打盹" />
                   <p>
                     {tab === "reading"
                       ? "书签还空着呢。去翻开一个想看的问题，读过的回答看山会替你悄悄夹在这里。"
@@ -148,12 +148,12 @@ export function ReadingNotebook({
           <div className="note-pref">
             {book.enabled ? <Bell size={17} /> : <BellOff size={17} />}
             <div>
-              <strong>呼噜猫的主动便签</strong>
+              <strong>糯糯的主动便签</strong>
               <small>聊过才来；至少等 5 分钟，24 小时最多一张。</small>
             </div>
             <button
               role="switch"
-              aria-label="允许呼噜猫主动留便签"
+              aria-label="允许糯糯主动留便签"
               aria-checked={book.enabled}
               onClick={onToggle}
             >

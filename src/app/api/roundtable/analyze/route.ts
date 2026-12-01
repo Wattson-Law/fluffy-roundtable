@@ -216,7 +216,7 @@ export async function POST(req: NextRequest) {
             voteUpCount: it.voteUpCount,
             authoritylevel: it.authoritylevel,
             excerpt: match?.excerpt ?? it.contentText.slice(0, 120),
-            why: match?.why ?? "柴犬按你的处境重新挑出来的",
+            why: match?.why ?? "摇摇按你的处境重新挑出来的",
           });
           if (picked.length >= 3) break;
         }
@@ -248,7 +248,7 @@ export async function POST(req: NextRequest) {
           meta: {
             llmUsed: true,
             degraded: false,
-            note: hasShibaDeliver ? undefined : "柴犬环节由规则补全",
+            note: hasShibaDeliver ? undefined : "摇摇环节由规则补全",
             trailCount: trail.length,
           },
         };

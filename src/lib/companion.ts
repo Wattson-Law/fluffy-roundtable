@@ -32,10 +32,18 @@ export const IDLE_MS = 5 * 60_000;
 export const DAY = 24 * 60 * 60_000;
 export const MAX_THREADS = 16;
 const MAX_TURNS = 72;
+/** Display names only. Speaker IDs stay stable so saved rooms and API packets never migrate. */
 export const names: Record<Speaker, string> = {
-  purr_cat: "呼噜猫",
-  owl: "考据猫头鹰",
-  shiba: "护短柴犬",
+  purr_cat: "糯糯",
+  owl: "圆咕",
+  shiba: "摇摇",
+  kanshan: "看山",
+};
+/** Fuller introductions, used where there is room for the whole name. */
+export const fullNames: Record<Speaker, string> = {
+  purr_cat: "糯糯",
+  owl: "圆咕",
+  shiba: "摇摇",
   kanshan: "刘看山",
 };
 export const duties: Record<Speaker, string> = {
