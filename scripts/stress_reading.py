@@ -100,7 +100,7 @@ async def reader(browser, base, i, burst):
         preview = await room.locator(".table-reading q").text_content()
         assert "我同意" in preview
         await send(FACT)
-        await expect(bubble.locator(".voice-source")).to_have_text("本机回复")
+        await expect(bubble).to_have_attribute("data-via", "local")
         assert not packets
         await pin()
         assert not packets
@@ -146,7 +146,7 @@ async def reader(browser, base, i, burst):
             ("坏格式", "格式"),
         ]:
             await posted(msg(label))
-            await expect(bubble.locator(".voice-source")).to_have_text("本机兜底")
+            await expect(bubble).to_have_attribute("data-via", "fallback")
             await expect(room.locator(".room-error")).to_contain_text(notice)
         await pin()
         keep = msg("我不想换个话题，还想聊这段里的书签。")
@@ -155,7 +155,7 @@ async def reader(browser, base, i, burst):
         assert packets[-1].get("reading") == {"title": TITLE, "excerpt": preview}
         count = len(packets)
         await send("原文别发给模型。")
-        await expect(bubble.locator(".voice-source")).to_have_text("本机回复")
+        await expect(bubble).to_have_attribute("data-via", "local")
         await expect(bubble.locator(".message-bubble")).to_contain_text("不再带")
         await expect(btn(room, "把这段放上桌")).to_be_visible()
         assert len(packets) == count

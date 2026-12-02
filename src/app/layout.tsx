@@ -5,9 +5,9 @@ import "./community-feed.css";
 import "./companions.css";
 
 export const metadata: Metadata = {
-  title: "模拟知乎 · 看山伴读与毛茸茸圆桌",
+  title: "毛茸茸圆桌 · 窗边阅读与伙伴陪伴",
   description:
-    "读一篇文章，从右下角打开刘看山。与四位伙伴共读、聊天，在本浏览器回看书签与亲口说过的近况。",
+    "逛热榜，读不同人的回答。把在意的一句带到窗边，和看山、糯糯、圆咕、摇摇聊聊。",
 };
 
 export const viewport: Viewport = {

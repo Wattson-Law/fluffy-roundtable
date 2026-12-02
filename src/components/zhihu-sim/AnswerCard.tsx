@@ -32,7 +32,8 @@ export function AnswerCard({
     setExpanded(!expanded);
   };
 
-  const long = item.contentText.length > 220;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const long = item.contentText.length > 220 || (!!item.origin && item.contentText.includes("\n\n"));
 
   return (
     <article
@@ -119,7 +120,7 @@ export function AnswerCard({
       )}
 
       {/* 精选评论 */}
-      {expanded && item.comments.length > 0 && (
+      {commentsOpen && item.comments.length > 0 && (
         <div className="mt-3 space-y-1.5 rounded-md bg-zh-bg p-2.5">
           <p className="text-[11px] font-medium text-zh-sub">精选评论</p>
           {item.comments.slice(0, 3).map((c, i) => (
@@ -132,15 +133,15 @@ export function AnswerCard({
 
       {/* 操作栏 */}
       <div className="mt-3 flex items-center gap-3 text-[12px] text-zh-sub">
-        {!item.origin && (
+        {!!(item.voteUpCount || item.commentCount) && (
           <>
             <span className="zh-vote rounded-full px-2.5 py-1 font-medium">
               ▲ 赞同 {item.voteUpCount.toLocaleString()}
             </span>
-            <span className="inline-flex items-center gap-1">
+            <button type="button" aria-expanded={commentsOpen} disabled={!item.comments.length} onClick={() => setCommentsOpen(!commentsOpen)} className="inline-flex items-center gap-1">
               <MessageSquare size={12} />
-              {item.commentCount}
-            </span>
+              {item.commentCount} 条评论
+            </button>
           </>
         )}
         <a
@@ -151,7 +152,7 @@ export function AnswerCard({
           className="ml-auto inline-flex items-center gap-1 hover:text-zh-blue"
         >
           <ExternalLink size={12} />
-          {item.origin ? "打开试读原文" : "查看原帖"}
+          {item.origin ? "查看原文" : "查看原帖"}
         </a>
       </div>
     </article>

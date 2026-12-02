@@ -1071,5 +1071,36 @@
   }
   .stamp-row img { grid-row: span 2; }
   .reading-feed:has(.reader-article) { padding-bottom: 180px; }
-  .reading-app:has(.sentence-picker, .clip-action) .window-dock { display: none; }
+  .window-dock {
+    inset: auto 0 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: end;
+    gap: 10px;
+    min-height: 80px;
+    padding: 2px 12px max(4px, env(safe-area-inset-bottom));
+    background: var(--card-paper);
+    border-top: 1px solid var(--edge);
+  }
+  .window-dock .window-pet { width: 100px; height: 76px; flex: none; }
+  .window-dock .window-toast { margin-right: auto; max-width: calc(100% - 110px); }
+  .window-dock .cat-note { margin-right: auto; }
+  .reading-main { padding-bottom: 110px; }
+  html { scroll-padding-bottom: 100px; }
+}
+
+.community-feed .feed-heading { padding-block: 8px; }
+@media (min-width: 761px) {
+  .reading-side .roster { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .roster > h2, .roster > .kicker { grid-column: 1 / -1; }
+  .reading-side .side-block { padding-block: 14px; }
+}
+
+/* On the plaza, the window sill gets its own strip below the side shelves. */
+@media (min-width: 901px) {
+  .reading-app:has(.community-feed) .window-dock { flex-direction: row; align-items: center; gap: 10px; }
+  .reading-app:has(.community-feed) .window-pet { width: clamp(130px, 13vw, 180px); height: 128px; }
+  .reading-app:has(.community-feed) .window-toast { max-width: clamp(140px, 14vw, 190px); }
+  .reading-app:has(.community-feed) .reading-side { max-height: max(220px, calc(100dvh - 380px)); overflow-y: auto; scrollbar-width: thin; }
+  .reading-side .roster-row { margin-block: 3px; }
 }

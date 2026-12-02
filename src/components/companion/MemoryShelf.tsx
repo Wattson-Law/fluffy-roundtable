@@ -24,8 +24,8 @@ export function MemoryShelf({
     muted = book.mutedMemoryTopics ?? [];
   return (
     <section className="memory-shelf" aria-label="伙伴记得的事">
-      <header className="profile-heading"><small>四位伙伴共享 · 仅在本浏览器</small><h3>我的伴读档案</h3></header>
-      <p className="muted">这里记的是你聊过的近况和陪伴偏好，不是性格标签。阅读记录不会变成这里的记忆，档案也不会自动发送给在线模型。</p>
+      <header className="profile-heading"><small>只留在本机</small><h3>我的伴读档案</h3></header>
+      <p className="muted">这里只记你点名留下的近况，随时可以更正或忘记。</p>
       {!all.length && <p>这里还空着。愿意的话，可以说「帮我记住，我正在准备第一次读诗会」。</p>}
       {all.map((m) => (
         <article className="shelf-row memory-row" key={m.id}>

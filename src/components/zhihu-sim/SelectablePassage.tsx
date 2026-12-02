@@ -107,7 +107,7 @@ export function SelectablePassage({
             {item.contentText.slice(highlight.start + highlight.excerpt.length)}
           </>
         ) : (
-          item.contentText
+          clamped && item.origin ? item.contentText.split("\n\n")[0] : item.contentText
         )}
       </div>
       {item.contentText.trim() && (
@@ -129,11 +129,10 @@ export function SelectablePassage({
               <Bookmark size={14} />
               {picker ? "收起选句" : "逐句挑选"}
             </button>
-            {!picker && !selected && !tooLong && <small>也可直接划选正文</small>}
           </div>
           {picker && (
             <div className="sentence-picker" id={id}>
-              <p>想把哪一句带进小屋？</p>
+              <p>挑一句，带进小屋</p>
               {choices.slice(page * perPage, (page + 1) * perPage).map((c) => (
                 <button
                   key={c.start}
@@ -162,7 +161,7 @@ export function SelectablePassage({
               )}
             </div>
           )}
-          {tooLong && <small role="status">一张书签最多 {MAX_QUOTE} 字，再选短一点。</small>}
+          {tooLong && <small role="status">最多 {MAX_QUOTE} 字，再选短一点。</small>}
           {mark && (
             <div
               className={"clip-action" + (!choice && spot ? " floating" : "")}

@@ -185,7 +185,7 @@ function paintQuote(ctx: CanvasRenderingContext2D, data: DiaryCardData) {
     ctx.fill();
     label(ctx, line, PAD + 18, y + 2, 25, INK, "left", 650);
   }
-  const source = data.day.sourceTitle || "窗边的本地摘录";
+  const source = data.day.sourceTitle || "窗边摘录";
   ctx.font = font(16, 500);
   label(ctx, wrapCjkText(`《${source}》`, INNER, measure, 1)[0], PAD, 295, 16, SOFT_INK);
 }
@@ -278,7 +278,7 @@ function paintFooter(ctx: CanvasRenderingContext2D): void {
   ctx.lineTo(W - PAD, 627);
   ctx.stroke();
   label(ctx, "毛茸茸圆桌 · 糯糯手账", PAD, 650, 12, "#7c6b5b", "left", 500);
-  label(ctx, "本地生成 · 不上传", W - PAD, 650, 11, "#7c6b5b", "right");
+  label(ctx, "和四位伙伴同桌的一页", W - PAD, 650, 11, "#7c6b5b", "right");
 }
 
 export function paintDiaryCard(ctx: CanvasRenderingContext2D, data: DiaryCardData): void {

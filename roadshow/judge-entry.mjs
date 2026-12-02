@@ -14,6 +14,6 @@ export function addJudgeEntrance(template,receipt) {
   const cta='<!-- judge-cta -->', note='<!-- judge-note -->';
   if(template.split(cta).length!==2 || template.split(note).length!==2) throw Error('Missing or duplicate judge entry slot');
   const link=receipt?`<a class="textlink" data-judge-entry href="${receipt.origin}" rel="noreferrer" referrerpolicy="no-referrer">受邀评委：进入在线伴读 ↗</a>`:'';
-  const message=receipt?'评委可以用单独收到的口令进屋。公开体验里的小记不会带过去，试聊时用虚构的经历就好。':'公开体验无需口令，聊天和小记只留在这个浏览器。评委在线试聊暂未开放。';
+  const message=receipt?'评委可以用单独收到的口令进屋。公开体验里的小记不会带过去，试聊时用虚构的经历就好。':'公开体验无需登录，小记只留在本机。';
   return template.replace(cta,link).replace(note,message);
 }

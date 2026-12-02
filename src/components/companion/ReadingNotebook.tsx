@@ -1,5 +1,5 @@
 "use client";
-import { publicExhibit, readingHref } from "@/lib/public-exhibit";
+import { readingHref } from "@/lib/public-exhibit";
 import { useState, type ReactNode } from "react";
 import { X, ExternalLink, Bell, BellOff, BookOpen } from "lucide-react";
 import { art } from "@/lib/art";
@@ -24,7 +24,6 @@ export function ReadingNotebook({
   onToggle,
   onClear,
   temporary,
-  onlineChat,
   memoryPanel,
   thoughtPanel,
 }: {
@@ -37,7 +36,6 @@ export function ReadingNotebook({
   onToggle: () => void;
   onClear: () => void;
   temporary: boolean;
-  onlineChat?: boolean;
   memoryPanel?: ReactNode;
   thoughtPanel?: ReactNode;
 }) {
@@ -85,21 +83,21 @@ export function ReadingNotebook({
             <>
               <p className="muted">
                 {tab === "reading"
-                  ? "展开全文或在正文停留 2.5 秒后记下。保留最近 100 篇；小屋只从本页这次读过的文章取材。"
-                  : "同篇的不同书签也分开收好。点开可从上次停下的位置继续，最近 16 间小屋各留 72 条发言。"}
+                  ? "读过就记下，最多留最近 100 篇。"
+                  : "翻开上次的书签，接着聊。"}
               </p>
               {tab === "reading"
                 ? [...history].reverse().map((t) => (
                     <article className="shelf-row" key={t.url}>
                       <small>
-                        <BookOpen size={12} /> {t.origin === "sample" ? "本地试读 · " : ""}
+                        <BookOpen size={12} />
                         {dateLabel(t.readAt)} · 读过 {t.visits ?? 1} 次
                       </small>
                       <h3>{t.title}</h3>
                       <p>@{t.author}</p>
                       <div>
                         <a href={readingHref(t.url)} target="_blank" rel="noreferrer">
-                          {t.origin === "sample" ? "重读试读原文" : "重读原帖"}{" "}
+                          {t.origin === "sample" ? "重读原文" : "重读原帖"}{" "}
                           <ExternalLink size={12} />
                         </a>
                         <button onClick={() => onOpen(t)}>和它们聊这篇 →</button>
@@ -164,11 +162,7 @@ export function ReadingNotebook({
             <span>
               {temporary
                 ? "浏览器未能保存，仅本页有效。"
-                : publicExhibit
-                  ? "公开版在本浏览器保存与接话，不上传阅读记录、对话或档案。"
-                : onlineChat
-                  ? "在线聊天只发这桌最近几句。你主动放上桌的原句，只有需要共读时才一起发；书架和整份档案留在本机。"
-                  : "私聊和便签留在本机；主动选真实文章导读或按句开桌，才提交导读摘录。"}
+                : "阅读记录与手账只留在本机。"}
             </span>
             {!sure ? (
               <button onClick={() => setSure(true)}>清空记录</button>

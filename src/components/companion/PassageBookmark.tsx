@@ -66,7 +66,7 @@ export function PassageDialog({
         </header>
         <article className="passage-sheet">
           <small>
-            {mark.origin === "sample" ? "本地试读" : "知乎原文"} · @{mark.author}
+            {mark.origin === "sample" ? "原文" : "知乎原文"} · @{mark.author}
           </small>
           <h3>{mark.title}</h3>
           <p className="passage-state">{located ? "已定位到正文" : "夹签时保存的摘录"}</p>

@@ -104,7 +104,7 @@ async def exercise(browser, base, narrow, shots):
             assert await face.get_attribute("src") == await seats.locator(
                 f'xpath=self::*[@data-speaker="{who}"]'
             ).locator(".pose-rest").get_attribute("src")
-            await expect(row.locator(".voice-source")).to_have_text("模型回复")
+            await expect(row).to_have_attribute("data-via", "model")
         await expect(stage).not_to_contain_text(dog)
         await expect(room.get_by_text(dog, exact=True)).to_have_count(1)
         for seat in await seats.all():

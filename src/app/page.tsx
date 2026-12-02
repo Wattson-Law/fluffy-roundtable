@@ -59,7 +59,7 @@ import { readingForRoom } from "@/lib/table-reading";
 import { localDateKey, getDiaryDays, upsertTodayDiary, clipToToday } from "@/lib/storage";
 import { art } from "@/lib/art";
 import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
-import { sampleItems, sampleRound } from "@/lib/reading-samples";
+import { readingItems, sampleRound } from "@/lib/reading-samples";
 import type {
   HotItem,
   JournalEntry,
@@ -104,11 +104,9 @@ export default function Home() {
     setOverlay("friends");
   }
   const [hot, setHot] = useState<HotItem[]>([]),
-    [hotLoading, setHotLoading] = useState(true),
     [live, setLive] = useState(false);
-  const [quotaNote, setQuotaNote] = useState("");
-  const { sample, question, answers, answersLoading, reason, openQuestion, openSample, home } = useArticleView();
-  const [feedTab, setFeedTab] = useState<"hot" | "editors">(editorialCatalog ? "editors" : "hot");
+  const { question, answers, answersLoading, openHot, openQuestion, openSample, home } = useArticleView();
+  const [feedTab, setFeedTab] = useState<"hot" | "editors">("hot");
   const [history, setHistory] = useState<ReadingTrailItem[]>([]),
     [journal, setJournal] = useState<JournalEntry[]>([]),
     [book, setBook] = useState<Book>(emptyBook),
@@ -165,24 +163,15 @@ export default function Home() {
     window.addEventListener(STORE_EVENT, sync);
     window.addEventListener("storage", storage);
     const c = new AbortController();
-    if (editorialCatalog) setHotLoading(false);
-    else {
-      void fetch("/api/zhihu/quota", { signal: c.signal })
-        .then((r) => r.json())
-        .then((j) => {
-          if (!c.signal.aborted && j.live) setQuotaNote(j.note ?? "");
-        })
-        .catch(() => {});
+    if (!editorialCatalog) {
       void fetch("/api/zhihu/hot?limit=30", { signal: c.signal })
         .then((r) => r.json())
         .then((j) => {
-          setHot(j.items ?? []);
+          if (c.signal.aborted) return;
+          setHot(j.degraded === false && Array.isArray(j.items) ? j.items : []);
           setLive(j.degraded === false && !!j.items?.length);
         })
-        .catch(() => {})
-        .finally(() => {
-          if (!c.signal.aborted) setHotLoading(false);
-        });
+        .catch(() => {});
     }
     return () => {
       c.abort();
@@ -290,7 +279,7 @@ export default function Home() {
       return;
     }
     if (editorialCatalog) {
-      setError("这次展台可以讨论书架上的试读原文。");
+      setError("这一桌只聊手边的原文。");
       return;
     }
     reportReq.current?.abort();
@@ -422,7 +411,7 @@ export default function Home() {
     addJournal(
       {
         ...(keepsake ? { keepsake } : {}),
-        topicTitle: (room.context.at(-1)?.origin === "sample" ? "〔试读〕" : "") + r.topicTitle,
+        topicTitle: r.topicTitle,
         ...(room.bookmark ? { bookmark: room.bookmark } : {}),
         oneLineTakeaway: r.controlCard.oneLineTakeaway,
         microAction: room.followUp?.microAction ?? r.controlCard.microAction,
@@ -461,7 +450,7 @@ export default function Home() {
         />
         <main className="reading-main">
           <div className="shelf-breadcrumb community-path">
-            <Library size={14} /> 模拟知乎 <i>/</i> {question ? "正在阅读" : "首页"}
+            <Library size={14} /> 热榜广场 <i>/</i> {question ? "正在阅读" : "首页"}
             {(publicExhibit || reviewEdition) && <a
               className="prototype-link"
               href={publicExhibit ? "./roadshow.html" : "https://wattson-law.github.io/fluffy-roundtable/roadshow.html"}
@@ -470,7 +459,7 @@ export default function Home() {
           </div>
           {!question && <header className="community-title">
             <h1>阅读广场</h1>
-            <div className="community-blurb"><p>看见想聊的那句？点右下角的刘看山。</p>
+            <div className="community-blurb"><p>想聊哪句，点右下角的看山。</p>
               <button onClick={() => meet("purr_cat")}>认识四位伙伴 <ArrowUpRight size={13} /></button>
             </div>
           </header>}
@@ -487,17 +476,14 @@ export default function Home() {
                   onClip={clip}
                   recordedUrls={new Set(history.map((t) => t.url))}
                   readerActive={!overlay}
-                  sample={sample}
-                  degradedReason={reason}
                 />
               ) : (
-                <CommunityFeed tab={feedTab} hot={hot} loading={hotLoading} live={live} quotaNote={quotaNote}
-                  readUrls={new Set(history.map(t => t.url))} onHot={t => void openQuestion(t.title)} onSample={openSample} />
+                <CommunityFeed tab={feedTab} hot={hot}
+                  readUrls={new Set(history.map(t => t.url))} onHot={openHot} onSample={openSample} />
               )}
             </div>
             <aside className="reading-side">
               <div className="side-block">
-                <div className="kicker">BOOKMARKS</div>
                 <h2>
                   <Bookmark size={17} /> 今日读过 <small>({todayReads.length})</small>
                 </h2>
@@ -514,9 +500,7 @@ export default function Home() {
                   </ul>
                 ) : (
                   <p>
-                    读过的回答会悄悄夹在这里，
-                    <br />
-                    不用另外按收藏。
+                    读过的回答，会悄悄夹在这里。
                   </p>
                 )}
                 <button className="text-link" onClick={() => setOverlay("shelf")}>
@@ -524,12 +508,12 @@ export default function Home() {
                 </button>
               </div>
               {!question && <><div className="side-block profile-invite">
-                <small>只在本浏览器</small><h2>伴读档案</h2>
+                <h2>伴读档案</h2>
                 <p>读过什么，归阅读记录。你和伙伴说过的重要近况，记在这里。</p>
                 <button className="text-link" onClick={() => setOverlay("profile")}>看看伙伴记得什么 <ArrowUpRight size={14} /></button>
               </div>
               <div className="side-block roster">
-                <div className="kicker">AT THE TABLE</div>
+                <div className="kicker">同桌伙伴</div>
                 <h2>窗边的四位伙伴</h2>
                 {(Object.keys(names) as Speaker[]).map((s) => (
                   <button className="roster-row" key={s} onClick={() => meet(s)}>
@@ -547,7 +531,7 @@ export default function Home() {
                 target="_blank"
                 rel="noreferrer"
               >
-                <BookOpen size={14} /> 看离线动效样片 ↗
+                <BookOpen size={14} /> 看 45 秒样片 ↗
               </a></>}
             </aside>
           </div>
@@ -699,7 +683,6 @@ export default function Home() {
             history={history}
             book={book}
             temporary={temporary}
-            onlineChat={!!chat.model}
             thoughtPanel={
               <ThoughtShelf
                 mode="shelf"
@@ -742,7 +725,7 @@ export default function Home() {
           <PassageDialog
             mark={viewing}
             body={
-              [...answers, ...sampleItems].find(
+              [...answers, ...readingItems].find(
                 (i) => i.url === viewing.url && i.id === viewing.sourceId,
               )?.contentText
             }

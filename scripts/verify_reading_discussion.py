@@ -102,7 +102,7 @@ def run(p, base, shots, live):
             return r.request.post_data_json, None
         assert obj.get("source") == "model", obj
         reply = obj["reply"]
-        expect(bubble.locator(".voice-source")).to_have_text("模型回复")
+        expect(bubble).to_have_attribute("data-via", "model")
         expect(bubble).to_have_attribute("data-speaker", reply["speaker"])
         expect(bubble.locator(".message-bubble")).to_have_text(reply["text"])
         print(
@@ -131,7 +131,7 @@ def run(p, base, shots, live):
     room = p.get_by_role("dialog", name="毛茸茸小屋")
     bubble = latest_pet(room)
     expect(room.locator(".room-context b")).to_have_text(READ)
-    expect(room.locator(".room-context")).to_contain_text("本地试读")
+    expect(room.locator(".room-context")).to_contain_text("原文")
     sample_line = (
         room.locator(".table-reading q, .gather-note p").first.text_content().strip()
     )
@@ -150,7 +150,7 @@ def run(p, base, shots, live):
         # No implicit upload. Only after the reader pins the visible excerpt may the same
         # question and the next speaker receive it, without the reader typing a fact.
         say(BLIND)
-        expect(bubble.locator(".voice-source")).to_have_text("本机回复")
+        expect(bubble).to_have_attribute("data-via", "local")
         assert API not in posts
         button(room, "把这段放上桌").click()
         assert API not in posts
@@ -187,7 +187,7 @@ def run(p, base, shots, live):
     before = list(posts)
     say(SOURCE)
     if live:
-        expect(bubble.locator(".voice-source")).to_have_text("本机回复")
+        expect(bubble).to_have_attribute("data-via", "local")
     expect(bubble).to_have_attribute("data-speaker", "owl")
     card = bubble.locator(".evidence-card")
     quote = card.locator("q").inner_text()

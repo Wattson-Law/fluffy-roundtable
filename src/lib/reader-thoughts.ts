@@ -1,5 +1,5 @@
 import type { Turn } from "./companion";
-import { sampleItems } from "./reading-samples.ts";
+import { readingItems } from "./reading-samples.ts";
 
 /** A reader's own saved line, not a copy of the room, a passage or a decision card. */
 export type ReaderThought = { id: string; text: string; createdAt: number; sourceUrl?: string };
@@ -20,7 +20,7 @@ export function thoughtText(value: unknown): string | null {
   return text;
 }
 
-const sampleUrls = new Set(sampleItems.map((item) => item.url));
+const sampleUrls = new Set(readingItems.map((item) => item.url));
 
 /** Reading destinations only: no redirectors, search, tracking query or chat URL. */
 export function thoughtSourceUrl(value: unknown): string | undefined {

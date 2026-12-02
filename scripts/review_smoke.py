@@ -2,7 +2,7 @@
 import argparse, base64, http.client, json, os, re, secrets, socket, subprocess, time
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from reading_journey import check_journey
 from review_origin import public_origin
 
@@ -49,7 +49,13 @@ def interact(site,invite,channel):
                     count+=1
                     if count>1: route.abort(); return
                 route.continue_()
-            ctx.route(endpoint,guard); check_journey(ctx,origin+'/',live=True,hosted_pitch=True); assert count==1
+            ctx.route(endpoint,guard)
+            page=ctx.new_page(); page.goto(origin+'/')
+            expect(page.get_by_role('button',name='热榜',exact=True)).to_have_attribute('aria-pressed','true')
+            page.locator('.hot-reading-list button').first.click()
+            expect(page.locator('article[data-read-index]').nth(1)).to_be_visible()
+            expect(page.get_by_role('button',name='打开毛茸茸小屋')).to_be_visible(); page.close()
+            check_journey(ctx,origin+'/',live=True,hosted_pitch=True); assert count==1
         finally: ctx.close(); b.close()
 
 if __name__=='__main__':

@@ -1,5 +1,5 @@
 "use client";
-import { readingHref, reviewEdition } from "@/lib/public-exhibit";
+import { readingHref } from "@/lib/public-exhibit";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, MessageSquare, Feather, X } from "lucide-react";
@@ -261,7 +261,7 @@ export function CabinModal({
                 : personal
                   ? "不带文章"
                   : room?.context.at(-1)?.origin === "sample"
-                    ? "本地试读"
+                    ? "原文"
                     : "刚刚读到"}
           </span>
           <b>{publicTopic ?? room?.title ?? "窗边随聊"}</b>
@@ -278,7 +278,7 @@ export function CabinModal({
             <span className="thread-heading">
               <MessageSquare size={14} aria-hidden="true" />
               圆桌群聊 <small className="thread-count">{turns.length} 条</small>
-              <small className="thread-tip">点头像递话</small>
+              <small className="thread-tip">点谁，谁接话</small>
             </span>
             {thread.away ? (
               <button
@@ -293,7 +293,7 @@ export function CabinModal({
             ) : (
               (article || publicDesk || cabinExtras || memorySlip) && (
                 <button type="button" aria-controls={flowId} onClick={thread.showDesk}>
-                  桌边工具 ↑
+                  工具
                 </button>
               )
             )}
@@ -322,8 +322,8 @@ export function CabinModal({
                 <q>{chat.preview.excerpt}</q>
                 <small>
                   {chat.shared
-                    ? "聊原文时只带这段；只想吐槽时不带。撤下或收屋后，刚才的聊天也不再发给伙伴。"
-                    : "现在只有你看得到。放上桌后，聊到原文时才把标题和这段话交给在线伙伴。"}
+                    ? "这句已放上桌，随时可以撤下。"
+                    : "放上桌的原句，聊到原文时才会一起看。"}
                 </small>
               </section>
             )}
@@ -356,7 +356,7 @@ export function CabinModal({
                     </p>
                     <span>
                       {room.context.at(-1)?.origin === "sample"
-                        ? "本地试读，不外发文章；想聊随时开口。"
+                        ? "想聊随时开口。"
                         : r || loading
                           ? "看山正在翻这篇，茶先温着。"
                           : "点开聊才会递上这段摘录，放心。"}
@@ -428,7 +428,6 @@ export function CabinModal({
               turns={turns ?? []}
               alive={!!onSticker}
               vibe={vibe}
-              labelLocal={!!chat?.model}
               attachment={attachment}
               onAddress={address}
             />
@@ -479,16 +478,16 @@ export function CabinModal({
                   <div className="reader-floor pet-test-floor">
                     <span
                       role="status"
-                      title={`${reviewEdition ? "评审展台" : "本机测试"} · ${chat.model}。只发本次同桌近几句；只有放上桌且这轮需要的选段才会一起发送。`}
+                      title={`在线伙伴 · ${chat.model}`}
                     >
-                      <i /> {reviewEdition ? "在线伙伴" : "在线联调"} ·{" "}
+                      <i /> 在线伙伴 ·{" "}
                       {chat.busy
                         ? "正在接话…"
                         : chat.floor === "reader"
                           ? "话头留给你，不急着回。"
                           : chat.shared
                             ? "选段已放好，按需共读"
-                            : "只发同桌近几句"}
+                            : "想聊随时开口。"}
                     </span>
                     {chat.floor === "offer" && !chat.busy && !draft.trim() && (
                       <button type="button" className="paper-link" onClick={chat.onPass}>

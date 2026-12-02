@@ -67,7 +67,7 @@ async def run(base, live):
         await send("狗狗，小镇阅览室六点关门。晚班的人想借书，你有什么想法？")
         bubble = latest_pet(p)
         await expect(bubble.locator(".message-byline strong")).to_have_text("护短柴犬", timeout=30000)
-        assert await bubble.get_by_text("模型回复", exact=True).is_visible()
+        assert await bubble.get_attribute("data-via") == "model"
         first = await bubble.locator(".message-bubble").inner_text()
         more = p.get_by_role("button", name="听另一位接话")
         count = "JSON.parse(localStorage.getItem('fr.companion.v1')).threads.reduce((n,t)=>n+t.turns.length,0)"
@@ -96,7 +96,7 @@ async def run(base, live):
                 "data-speaker", result["reply"]["speaker"]
             )
             await expect(bubble.locator(".message-bubble")).to_have_text(result["reply"]["text"])
-            await expect(bubble.get_by_text("模型回复", exact=True)).to_be_visible()
+            await expect(bubble).to_have_attribute("data-via", "model")
             assert await p.evaluate(count) == before + 1
             report = (
                 await bubble.locator(".message-byline strong").inner_text()
@@ -114,27 +114,27 @@ async def run(base, live):
             ]:
                 await send(words)
                 await expect(bubble.locator(".message-byline strong")).to_have_text(who, timeout=30000)
-                await expect(bubble.get_by_text("模型回复", exact=True)).to_be_visible()
+                await expect(bubble).to_have_attribute("data-via", "model")
                 print(who + "：" + await bubble.locator(".message-bubble").inner_text())
         else:
             assert sent[-1]["turns"][-1]["text"] == first
             await send("狗狗，这句要迟到。")
             await expect(p.get_by_text("正在接话…", exact=False)).to_be_visible()
             await send("现在模拟掉线，给我打气。")
-            await expect(bubble.get_by_text("本机兜底", exact=True)).to_be_visible()
+            await expect(bubble).to_have_attribute("data-via", "fallback")
             await expect(
                 p.get_by_text("模型限流或额度不足", exact=False)
             ).to_be_visible()
             delayed.set()
             await p.wait_for_timeout(180)
-            await expect(bubble.get_by_text("本机兜底", exact=True)).to_be_visible()
+            await expect(bubble).to_have_attribute("data-via", "fallback")
             delayed.clear()
             await send("狗狗，这句也要迟到。")
             await expect(p.get_by_text("正在接话…", exact=False)).to_be_visible()
             await p.get_by_role("button", name="关闭小屋").click()
             delayed.set()
             await p.get_by_role("button", name="打开毛茸茸小屋").click()
-            await expect(bubble.get_by_text("本机兜底", exact=True)).to_be_visible()
+            await expect(bubble).to_have_attribute("data-via", "fallback")
             # The offline trial must never even check model availability.
             calls = []
             p.on(

@@ -105,7 +105,7 @@ def run(browser, base, live):
             assert obj["source"] == "model"
             reply = obj["reply"]
             expect(bubble.locator(".message-bubble")).to_have_text(reply["text"])
-            expect(bubble.locator(".voice-source")).to_have_text("模型回复")
+            expect(bubble).to_have_attribute("data-via", "model")
             print(reply["speaker"] + "：" + reply["text"], flush=True)
             return reply, pkt
 
@@ -137,7 +137,7 @@ def run(browser, base, live):
         expect(room.locator(".pet-test-floor")).to_contain_text(FLOOR)
         before = len(posts)
         send(LOCATE)
-        expect(bubble.locator(".voice-source")).to_have_text("本机回复")
+        expect(bubble).to_have_attribute("data-via", "local")
         expect(room.locator(".evidence-card q")).to_contain_text("满页箭头")
         expect(more).to_have_count(0)
         assert len(posts) == before

@@ -146,7 +146,7 @@ export function Sources({ sources }: { sources: CuratedSource[] }) {
         <a href={readingHref(s.url)} key={s.url} target="_blank" rel="noreferrer">
           <strong>{s.title} ↗</strong>
           <span>
-            @{s.author} · {s.why}
+            @{s.author}{s.why && ` · ${s.why}`}
           </span>
         </a>
       ))}

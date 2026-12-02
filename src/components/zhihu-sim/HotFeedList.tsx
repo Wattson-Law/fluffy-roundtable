@@ -14,18 +14,18 @@ const TAG_STYLE: Record<string, string> = {
 /** 实时热榜卡片流 */
 export function HotFeedList({
   items,
-  loading,
+  loading = false,
   onOpen,
 }: {
   items: HotItem[];
-  loading: boolean;
+  loading?: boolean;
   onOpen: (item: HotItem) => void;
 }) {
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-16 text-[13px] text-zh-sub">
         <Loader2 size={14} className="animate-spin" />
-        正在拉取真实知乎热榜…
+        正在翻开今天的榜单…
       </div>
     );
   }
@@ -33,7 +33,7 @@ export function HotFeedList({
   if (items.length === 0) {
     return (
       <div className="zh-card rounded-lg p-8 text-center text-[13px] text-zh-sub">
-        热榜暂时拉不到，试试上面的搜索框直接搜一个你正纠结的问题。
+        先搜一个你在想的问题试试。
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function HotFeedList({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-start gap-2">
-                <h3 className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-zh-text">
+                <h3 className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-zh-text">
                   {it.title}
                 </h3>
                 {it.tag && (

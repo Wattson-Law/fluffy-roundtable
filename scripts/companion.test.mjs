@@ -16,7 +16,7 @@ import {
   selectComment,
 } from "../src/lib/companion.ts";
 import { buildSync } from "esbuild";
-import { sampleItems, sampleRound } from "../src/lib/reading-samples.ts";
+import { sampleItems, sampleRound, hotQuestions, answersFor, searchReading } from "../src/lib/reading-samples.ts";
 import { addJournal, getJournal, getHistory, getTrail, pushTrail, clearTrail } from "../src/lib/storage.ts";
 const at = 1_800_000_000_000;
 const item = (n) => ({
@@ -349,4 +349,22 @@ test("fallback dog stays protective without inventing comments and cat opens wit
 test('the dock names the article actually read, not the search phrase leading to it', () => {
   const row = {...item(3), fromQuestion:'读书笔记'};
   assert.equal(startThread(emptyBook(),row.url,[row],at).threads[0].title,row.title);
+});
+
+test("ranked questions own distinct, searchable answers and quotable local rounds", () => {
+  assert.deepEqual(sampleItems.map(a => a.id), ["weekend-notebook", "two-bookmarks", "late-night-scroll", "first-interview"]);
+  assert.ok(hotQuestions.length >= 6 && hotQuestions.length <= 7);
+  const urls = new Set();
+  for (const q of hotQuestions) {
+    const answers = answersFor(q.title);
+    assert.ok(answers.length >= 2 && answers.length <= 3);
+    assert.equal(new Set(answers.map(a => a.author)).size, answers.length);
+    for (const a of answers) {
+      assert.ok(!urls.has(a.url)); urls.add(a.url);
+      assert.ok(a.comments.length >= 2 && a.commentCount >= a.comments.length && a.voteUpCount > 0);
+      assert.ok(searchReading(q.title).includes(a) && searchReading(a.contentText.slice(-10)).includes(a));
+      const round = sampleRound([a]);
+      assert.ok(a.contentText.includes(round.dialogues.find(d => d.quoteRef).quoteRef.excerpt));
+    }
+  }
 });

@@ -105,7 +105,7 @@ def run(browser, base, spoken):
         for n in ["猫猫", "猫头鹰", "狗狗", "看山"]:
             send(r, n + "，还记得我上次找工作的事吗？")
             expect(latest_pet(r).locator(".message-bubble")).to_contain_text("入职")
-            expect(latest_pet(r).locator(".voice-source")).to_have_text("本机回复")
+            expect(latest_pet(r)).to_have_attribute("data-via", "local")
         btn(r, "关闭小屋").click()
         p.get_by_role("button", name="阅读记录（1篇）").click()
         s = p.get_by_role("dialog", name="阅读记录与聊天")

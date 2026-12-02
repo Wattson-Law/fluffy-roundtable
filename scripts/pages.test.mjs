@@ -11,7 +11,7 @@ const served = async (p) => assert.ok((await stat(path.join(site, p))).isFile(),
 test('the project root mounts the reading product, with a separate pitch and backwards-compatible article links', async () => {
   const home = await text('index.html');
   assert.match(home, /id="window-seat"/);
-  assert.match(home, /模拟知乎/);
+  assert.ok(home.includes("<title>毛茸茸圆桌 · 窗边阅读与伙伴陪伴</title>"));
   const pitch = await text('roadshow.html');
   for (const p of ['trial/', 'presenter.html', 'media/walkthrough.mp4', 'downloads/window-seat.zip']) assert.ok(pitch.includes(p), p);
   const alias = await text('app/index.html');

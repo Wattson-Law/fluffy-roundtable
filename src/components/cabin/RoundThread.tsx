@@ -11,7 +11,6 @@ import { zhihuSource } from "@/lib/listening-topics";
 
 export function RoundThread({
   turns,
-  labelLocal,
   vibe,
   alive,
   attachment,
@@ -20,7 +19,6 @@ export function RoundThread({
   turns: Turn[];
   vibe: VibeMode;
   alive: boolean;
-  labelLocal: boolean;
   onAddress: (pet: Speaker) => void;
   attachment: (turn: Turn) => ReactNode;
 }) {
@@ -57,14 +55,6 @@ export function RoundThread({
             } as const
           )[sticker.speaker];
         const beats = !alive || who === "user" ? [t.text] : splitReplyBeats(t.text);
-        const source =
-          t.via === "model"
-            ? "模型回复"
-            : t.via === "fallback"
-              ? "本机兜底"
-              : t.via === "local" && labelLocal
-                ? "本机回复"
-                : null;
         const url = t.kind === "listening" ? zhihuSource(t.publicUrl) : undefined;
         return (
           <div
@@ -72,6 +62,7 @@ export function RoundThread({
             key={t.id}
             data-speaker={who}
             data-kind={t.kind}
+            data-via={t.via}
             data-new={!restored.has(t.id)}
           >
             {who === "user" ? (
@@ -94,7 +85,6 @@ export function RoundThread({
               <div className="message-byline">
                 <strong>{who === "user" ? "你" : names[who]}</strong>
                 {t.kind === "note" && <small>主动便签</small>}
-                {who !== "user" && source && <small className="voice-source">{source}</small>}
               </div>
               {(!sticker || who !== "user") && (
                 <div className="message-bubble beat-group">

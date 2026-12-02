@@ -75,15 +75,15 @@ function evidence(room: Room, term?: string): Omit<Reply, "speaker"> {
       sourceAuthor: row.author,
       excerpt,
       ...(pinned ? { kind: "bookmark" as const } : {}),
-      reason: `${row.origin ? "试读正文" : "作者正文"} · ${pinned ? "你的书签" : "本篇摘录"}`,
+      reason: `作者正文 · ${pinned ? "你的书签" : "本篇摘录"}`,
     },
   };
 }
 function comments(room: Room): Omit<Reply, "speaker"> {
   const row = room.context.at(-1);
-  if (row?.origin === "sample")
+  if (row?.origin === "sample" && !row.comments.length)
     return {
-      text: "我凑近看啦，这本试读册没带评论区——没听到真读者说话，我就不替大家编感受啦。",
+      text: "这篇还没有留言。要不，你来做第一个说说看的人？",
     };
   const c = row && selectComment([row]);
   if (!row || !c)
