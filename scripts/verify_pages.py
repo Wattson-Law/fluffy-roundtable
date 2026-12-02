@@ -24,6 +24,22 @@ class Pages(http.server.SimpleHTTPRequestHandler):
         self.path = '/' + self.path[len(PREFIX):]; super().do_GET()
     def log_message(self,*args): pass
 
+def check_wake_cycle(browser, base):
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
+    try:
+        page.goto(base)
+        dock = page.locator('.diary-dock'); pet = dock.locator('.diary-pet')
+        guide = dock.get_by_role('button', name=re.compile('翻开手账'))
+        middle = re.compile(r'^(?:[1-9]|1[0-4])$')
+        expect(dock).to_have_attribute('data-frame', '0'); pet.hover()
+        expect(dock).to_have_attribute('data-frame', middle); expect(dock).to_have_attribute('data-frame', '15')
+        guide.hover(); expect(guide).to_be_visible(); page.mouse.move(100, 100)
+        expect(dock).to_have_attribute('data-frame', middle); pet.hover()
+        expect(dock).to_have_attribute('data-sleep-state', 'awake'); page.mouse.move(100, 100)
+        expect(dock).to_have_attribute('data-sleep-state', 'sleeping'); expect(guide).to_be_hidden()
+        expect(dock).to_have_attribute('data-frame', '0')
+    finally: page.close()
+
 def check(browser, base, width, shots):
     ctx = browser.new_context(viewport={'width':width,'height':830}, reduced_motion='reduce')
     page = ctx.new_page(); errors=[]; bad=[]; requests=[]
@@ -42,12 +58,23 @@ def check(browser, base, width, shots):
             expect(entry).to_have_attribute('referrerpolicy','no-referrer')
     page.goto(base); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
     expect(page.get_by_role('button', name='打开毛茸茸小屋')).to_be_visible()
-    # Each guide stays in its own dock, including on the narrow mobile shelf.
-    left, right = page.locator('.diary-dock'), page.locator('.window-dock')
-    for dock in (left, right):
-        expect(dock.locator('.dock-guide .toast-enter')).to_be_visible()
-    lbox, rbox = left.bounding_box(), right.bounding_box()
-    assert lbox['x'] + lbox['width'] <= rbox['x'] and rbox['x'] > width / 2
+    diary, cabin = page.locator('.diary-dock'), page.locator('.window-dock')
+    guide = diary.get_by_role('button', name=re.compile('翻开手账'))
+    pet = diary.get_by_role('button', name='打开糯糯手账')
+    expect(diary).to_have_attribute('data-frame','0')
+    expect(diary).to_have_attribute('data-sleep-state','sleeping')
+    expect(guide).to_be_hidden(); expect(cabin.locator('.toast-enter')).to_be_visible()
+    d, c = diary.bounding_box(), cabin.bounding_box()
+    assert c['x'] > width / 2
+    if width > 768:
+        assert d['x'] > width / 2 and d['y'] + d['height'] < c['y']
+        pet.focus(); expect(diary).to_have_attribute('data-frame','15'); expect(guide).to_be_visible()
+        page.keyboard.press('Tab'); expect(guide).to_be_focused(); page.keyboard.press('Enter')
+    else:
+        assert d['x'] + d['width'] + 24 <= c['x'] and d['y'] > 415
+        pet.click()
+    expect(diary).to_have_count(0); expect(cabin).to_have_count(0)
+    page.reload(); expect(diary).to_have_attribute('data-frame','0')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     if shots: page.screenshot(path=shots/f'feed-{width}.png')
     expect(page.get_by_role('button',name='热榜',exact=True)).to_have_attribute('aria-pressed','true')
@@ -122,6 +149,7 @@ if __name__=='__main__':
         with sync_playwright() as pw:
             b=pw.chromium.launch(channel=args.channel,headless=True)
             try:
+                check_wake_cycle(b,base)
                 for w in (1280,375): check(b,base.rstrip('/')+'/',w,args.shots)
             finally: b.close()
     if args.base:

@@ -36,6 +36,7 @@ import type { StickerId } from "./sticker-pack";
 const companionBase = `${publicExhibit ? "." : ""}/companions`;
 export const stickerArt = (id: StickerId) => `${companionBase}/stickers/${id}.webp`;
 export const art = {
+  nuonuoWakeSheet: `${companionBase}/nuonuo-wake-sheet.webp`,
   arrival: `${companionBase}/cabin-arrival.mp4`,
   arrivalPoster: `${companionBase}/cabin-arrival-poster.webp`,
   afternoon: `${companionBase}/afternoon-cabin-stage.webp`,

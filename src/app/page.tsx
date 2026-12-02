@@ -464,7 +464,7 @@ export default function Home() {
           </div>
           {!question && <header className="community-title">
             <h1>阅读广场</h1>
-            <div className="community-blurb"><p>想聊哪句，点右下角的看山。</p>
+            <div className="community-blurb"><p>想聊哪句，点右下看山；想存金句，叫醒<span className="diary-corner-desktop">右上</span><span className="diary-corner-mobile">左下</span>糯糯。</p>
               <button onClick={() => meet("purr_cat")}>认识四位伙伴 <ArrowUpRight size={13} /></button>
             </div>
           </header>}

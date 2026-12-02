@@ -79,7 +79,10 @@ test('the introduction visibly indexes the four approved design sheets, twelve a
 
 test('all companion art is served unchanged under a project subpath', async () => {
   assert.match(await text('index.html'), /media-src 'self';/);
-  const art = ['cabin-arrival.mp4','cabin-arrival-poster.webp','afternoon-cabin-stage.webp','rainy-night-stage.webp'];
+  const sheet = await readFile(path.join(site,'companions/nuonuo-wake-sheet.webp'));
+  assert.equal(sheet.toString('ascii',8,12), 'WEBP');
+  assert.ok(sheet.length < 110_000);
+  const art = ['nuonuo-wake-sheet.webp','cabin-arrival.mp4','cabin-arrival-poster.webp','afternoon-cabin-stage.webp','rainy-night-stage.webp'];
   for(const pet of ['kanshan','nuonuo','yaoyao','yuangu']) for(const mood of ['wave','listen','cheer','offer','sleepy','curious']) art.push(`stickers/${pet}_${mood}.webp`);
   for(const file of art) {
     assert.deepEqual(await readFile(path.join(site,'companions',file)), await readFile(path.join(root,'public/companions',file)));
