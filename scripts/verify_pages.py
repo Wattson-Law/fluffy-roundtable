@@ -77,7 +77,12 @@ def check(browser, base, width, shots):
     # Opening the diary left focus on a dock control. Chromium restores that focus on
     # reload (version dependent), and the dock legitimately wakes on focus, so a fresh
     # load would render data-frame="15" instead of the sleeping 0 this step asserts.
+    # On the narrow layout the opening click also parks the pointer on the dock, and a
+    # pointer resting there wakes it just as legitimately after the reload; overlay
+    # scrollbars (Linux) and classic ones (~15px, Windows) shift the dock enough that
+    # only one platform lands on it. Park the pointer so both assert the sleeping dock.
     page.evaluate('document.activeElement instanceof HTMLElement && document.activeElement.blur()')
+    page.mouse.move(1, 1)
     page.reload(); expect(diary).to_have_attribute('data-frame','0')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     if shots: page.screenshot(path=shots/f'feed-{width}.png')
