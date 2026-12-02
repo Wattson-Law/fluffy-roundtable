@@ -12,6 +12,7 @@ export type DiarySummary = {
   topTags: DiaryTag[];
   petNotes: DiaryPetNote[];
   readingCount: number;
+  readTitles: string[];
 };
 
 function dayKeyOf(timestamp: number): string {
@@ -41,10 +42,15 @@ export function buildDiarySummary(
 ): DiarySummary {
   const sameDay = (at: number) => dayKeyOf(at) === day.date;
   const entries = journal.filter((entry) => sameDay(entry.createdAt));
-  const readingCount =
-    typeof day.readingCount === "number"
-      ? Math.max(0, day.readingCount)
-      : history.filter((row) => sameDay(row.readAt)).length;
+  const titles = new Map<string, string>();
+  for (const row of history) {
+    if (!sameDay(row.readAt)) continue;
+    const title = row.title.trim().replace(/\s+/gu, " ");
+    const key = title.normalize("NFKC").toLowerCase();
+    if (key && !titles.has(key)) titles.set(key, title);
+  }
+  const readTitles = [...titles.values()];
+  const readingCount = readTitles.length || Math.max(0, day.readingCount ?? 0);
 
   const counts = new Map<string, number>();
   const collect = (tags: string[] | undefined) => {
@@ -102,6 +108,7 @@ export function buildDiarySummary(
   if (!lines.length) lines.push("今天没有留下句子，也没有关系；坐一会儿也算数。");
 
   return {
+    readTitles,
     headline,
     lines,
     topTags,

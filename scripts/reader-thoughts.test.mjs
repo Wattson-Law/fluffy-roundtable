@@ -173,7 +173,7 @@ test("the cabin is opt-in; the closed shelf renders just the saved thought, with
   const cabin = renderToStaticMarkup(
     createElement(Shelf, { mode: "cabin", room, thoughts: saved, onSave: unexpected }),
   );
-  assert.match(cabin, /上次想到这儿/);
+  assert.match(cabin, /上次聊到这儿/);
   assert.doesNotMatch(
     cabin,
     /<input|上一次的私聊|想再弄清楚末班车时间|绝不展示整段引用|未保存草稿/,
@@ -250,16 +250,16 @@ with sync_playwright() as pw, pw.chromium.launch(channel=sys.argv[1]) as browser
     button = lambda name: p.get_by_role('button', name=name, exact=True)
     flags = lambda: p.evaluate('log.flags')
     field = p.get_by_role('textbox', name='念头或短标题')
-    button('记个念头').click(); expect(field).to_be_focused(); assert flags() == [[True]], flags()
+    button('先记下来').click(); expect(field).to_be_focused(); assert flags() == [[True]], flags()
     button('用上一句自己的话').click(); expect(field).to_have_value('想问第二遍'); expect(field).to_be_focused()
     field.press('Tab'); p.evaluate('window.draw()'); button('保存念头').focus(); assert flags() == [[True]]
     p.evaluate('window.refuse = true'); button('保存念头').click(); expect(field).to_be_visible(); assert flags() == [[True]]
     button('取消，不保存').click(); expect(field).to_have_count(0); assert flags() == [[True], [False]]
-    button('记个念头').click(); field.fill('不会带到另一间'); p.evaluate("draw('cabin', 'second')")
+    button('先记下来').click(); field.fill('不会带到另一间'); p.evaluate("draw('cabin', 'second')")
     expect(field).to_have_count(0); assert flags() == [[True], [False]] * 2
-    button('记个念头').click(); expect(field).to_have_value(''); field.fill('不保存的草稿'); p.evaluate("draw('shelf')")
+    button('先记下来').click(); expect(field).to_have_value(''); field.fill('不保存的草稿'); p.evaluate("draw('shelf')")
     expect(field).to_have_count(0); assert flags() == [[True], [False]] * 3 and not p.evaluate('log.saved')
-    p.evaluate("draw('cabin')"); button('记个念头').click(); field.fill('🌱' * 81); expect(button('保存念头')).to_be_disabled()
+    p.evaluate("draw('cabin')"); button('先记下来').click(); field.fill('🌱' * 81); expect(button('保存念头')).to_be_disabled()
     field.fill('🌱' * 80); expect(p.get_by_role('checkbox')).not_to_be_checked(); p.get_by_role('checkbox').check()
     p.evaluate('window.refuse = false'); button('保存念头').click(); expect(field).to_have_count(0); assert flags() == [[True], [False]] * 4
     p.evaluate("draw('shelf')"); row = button('🌱' * 80); expect(row).to_have_attribute('aria-expanded','false'); expect(p.get_by_role('link')).to_have_count(0)
@@ -268,7 +268,7 @@ with sync_playwright() as pw, pw.chromium.launch(channel=sys.argv[1]) as browser
     expect(p.get_by_role('link',name='回看本地试读（新窗口）')).to_have_attribute('href','/?sample=two-bookmarks')
     assert not p.evaluate('log.discussed'); button('继续聊这个念头').click(); assert p.evaluate('log.discussed') == p.evaluate('log.saved')
     button('删除这个念头').click(); button('取消删除').click(); expect(button('删除这个念头')).to_be_focused(); assert not p.evaluate('log.removed')
-    button('删除这个念头').click(); button('确认删除').click(); expect(row).to_have_count(0); expect(p.get_by_role('heading',name='上次想到这儿')).to_be_focused()
+    button('删除这个念头').click(); button('确认删除').click(); expect(row).to_have_count(0); expect(p.get_by_role('heading',name='上次聊到这儿')).to_be_focused()
     assert p.evaluate('log.removed') == [p.evaluate('log.saved[0].id')] and not requests and not errors, (requests, errors)
 `,
         channel,

@@ -1442,9 +1442,6 @@ button.evidence-card { width: 100%; text-align: left; }
 .reader-floor i { width:6px; height:6px; background:#78917a; border-radius:50%; }
 .paper-link { display:block; color:var(--forest); font-size:12px; padding:6px 0; text-decoration:underline; text-underline-offset:3px; }
 .window-welcome p { margin-block:5px; }
-.pet-test-floor { justify-content:space-between; flex-wrap:wrap; gap:3px 10px; }
-.pet-test-floor > span { display:inline-flex; align-items:center; gap:6px; }
-.pet-test-floor .paper-link { margin:0; padding:2px 0; font-size:12px; }
 
 .table-reading { margin: 8px 2px; padding: 9px 12px; border: 1px solid #d8d8c9; border-radius: 10px; background: #fbf8ef; color: #443e34; }
 .table-reading[data-shared="true"] { background: #f1f5eb; border-color: #bccbb4; }
@@ -1550,21 +1547,6 @@ button.evidence-card { width: 100%; text-align: left; }
 .gather-note:not(.window-welcome) p { border-inline-start: 1px solid #cbb891; padding-inline-start: 10px;
   margin: 4px 0; line-height: 1.5; text-wrap: balance; }
 .gather-note .paper-link { display: inline-block; margin-inline-start: 4px; }
-@media (max-width: 460px) and (max-height: 650px) {
-  /* Share the caption row with the optional link; keep the excerpt and privacy note uncut. */
-  .gather-note:not(.window-welcome):has(.paper-link) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "label link" "quote quote" "privacy privacy";
-    align-items: center;
-    padding: 4px 10px 6px;
-    margin-top: 4px;
-  }
-  .gather-note small { grid-area: label; }
-  .gather-note .paper-link { grid-area: link; }
-  .gather-note:not(.window-welcome) p { grid-area: quote; font-size: 14px; margin: 2px 0 4px; }
-  .gather-note span { grid-area: privacy; }
-}
 .room-continue.is-primary { background: #365e4e; color: #fffef7; border-color: #365e4e; }
 .decision-paper { position: relative;
   background-image: repeating-linear-gradient(transparent 0 23px, #bba78022 23px 24px); }

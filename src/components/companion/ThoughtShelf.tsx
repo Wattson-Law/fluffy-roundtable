@@ -87,9 +87,9 @@ function ThoughtWriter({
     input.current?.focus();
   }
   return (
-    <section className={styles.panel} aria-labelledby={`${id}-heading`}>
+    <section className={`${styles.panel} ${!editing ? styles.folded : ""}`} aria-labelledby={`${id}-heading`}>
       <div className={styles.bar}>
-        <h3 id={`${id}-heading`}>上次想到这儿</h3>
+        <h3 id={`${id}-heading`}>上次聊到这儿</h3>
         <button
           type="button"
           ref={opener}
@@ -101,7 +101,7 @@ function ThoughtWriter({
             setEditing(true);
           }}
         >
-          {editing ? "取消，不保存" : "记个念头"}
+          {editing ? "取消，不保存" : "先记下来"}
         </button>
       </div>
       {editing && (
@@ -220,7 +220,7 @@ function SavedThoughts({ list, onDiscuss, onRemove }: ShelfActions & { list: Rea
   return (
     <section className={styles.panel} aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} ref={heading} tabIndex={-1}>
-        上次想到这儿
+        上次聊到这儿
       </h3>
       {!list.length && <p>还没有存下念头。在小屋里想留一句时再记就好。</p>}
       <ul className={styles.list}>

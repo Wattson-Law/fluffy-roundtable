@@ -59,7 +59,7 @@ export function NuonuoDiaryDock({count, onOpen, invited, onDismiss, onNote}: {
       <span className="diary-caption"><i aria-hidden="true"/>糯糯手账 · {count}</span>
     </button>
     {!invited && <button type="button" className="diary-guidance" data-open={called} inert={!called} onClick={onOpen}>
-      <strong>糯糯 · 阅读手账</strong>
+      <strong>糯糯手账</strong>
       <span>{count ? `醒啦！已收好 ${count} 句摘录，随时存成 4:5 手账卡。` : "刚被你叫醒啦～边读边摘金句，存成今日手账卡。"}</span>
       <b>翻开手账 →</b>
     </button>}

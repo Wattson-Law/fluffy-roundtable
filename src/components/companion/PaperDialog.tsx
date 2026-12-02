@@ -4,11 +4,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 /** Native dialog supplies modal focus trapping, Esc and return focus; page scrolling stays put. */
 export function PaperDialog({
   label,
+  focusContainer = false,
   onClose,
   className,
   children,
 }: {
   label: string;
+  focusContainer?: boolean;
   onClose: () => void;
   className: string;
   children: ReactNode;
@@ -19,16 +21,18 @@ export function PaperDialog({
       prev = document.activeElement as HTMLElement | null,
       overflow = document.body.style.overflow;
     el.showModal();
+    if (focusContainer) el.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     return () => {
       el.close();
       document.body.style.overflow = overflow;
       if (prev?.isConnected) prev.focus({ preventScroll: true });
     };
-  }, []);
+  }, [focusContainer]);
   return (
     <dialog
       ref={ref}
+      tabIndex={focusContainer ? -1 : undefined}
       className={className}
       aria-label={label}
       onCancel={(e) => {

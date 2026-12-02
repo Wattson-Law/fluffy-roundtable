@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cat } from "lucide-react";
 import { names } from "@/lib/companion";
 import { stickerArt } from "@/lib/art";
@@ -9,8 +9,18 @@ import type { Speaker } from "@/types";
 export function StickerPicker({ onPick }: { onPick: (s: Sticker) => void }) {
   const [open, setOpen] = useState(false),
     [pet, setPet] = useState<Speaker>("purr_cat");
+  const control = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (!control.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
   return (
     <div
+      ref={control}
       className="sticker-control"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);

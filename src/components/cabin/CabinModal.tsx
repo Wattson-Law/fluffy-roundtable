@@ -2,7 +2,7 @@
 import { readingHref } from "@/lib/public-exhibit";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowRight, ArrowUp, BookOpen, MessageSquare, Feather, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Bookmark, BookOpen, MessageSquare, Feather, X } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
 import type { PassageBookmark, QuoteRef, Speaker } from "@/types";
 import { art } from "@/lib/art";
@@ -245,7 +245,7 @@ export function CabinModal({
       onClose={rest ? leaveRest : fold}
     >
       {rest && <RainyRest onBack={leaveRest} />}
-      <div ref={paper} className="cabin-paper" data-chat-first={stageCompact && personal && started && !publicTopic && !room?.bookmark} hidden={rest} inert={leaving || rest}>
+      <div ref={paper} className="cabin-paper" data-empty={!started} data-chat-first={stageCompact && personal && started && !publicTopic && !room?.bookmark} hidden={rest} inert={leaving || rest}>
         <div
           className="cabin-shell-bg"
           aria-hidden="true"
@@ -256,8 +256,9 @@ export function CabinModal({
           <h2>毛茸茸圆桌</h2>
           {onSticker && (
             <>
-              <small className="vibe-pill" data-vibe={vibe}>
-                {vibe === "cozy" ? "安静陪着你" : "热闹闲聊中"}
+              <small className={`vibe-pill${chat?.model ? " pet-test-floor" : ""}`} data-vibe={vibe}
+                title={chat?.model ? `在线伙伴 · ${chat.model}` : undefined}>
+                {!started ? "小屋很安静" : vibe === "cozy" ? "安静陪着你" : "聊着呢"}
               </small>
               <button
                 className="rest-trigger"
@@ -290,25 +291,14 @@ export function CabinModal({
           rest={rest}
           onAddress={address}
         />
-        <div className="room-context">
+        <div className="room-context" data-personal={personal && !publicTopic}>
           <BookOpen size={14} />
-          <span>
-            {room?.bookmark
-              ? "原句书签"
-              : publicTopic
-                ? "桌边旁听"
-                : personal
-                  ? "不带文章"
-                  : room?.context.at(-1)?.origin === "sample"
-                    ? "原文"
-                    : "刚刚读到"}
-          </span>
-          <b>{publicTopic ?? room?.title ?? "窗边随聊"}</b>
-          {article && room?.bookmark && (
-            <button className="pinned-source" onClick={() => article.onLocate(room.bookmark!)}>
-              <q>{room.bookmark.excerpt}</q>
-              <span>查看原文 ↗</span>
-            </button>
+          {(!personal || publicTopic) && <span>{publicTopic ? "桌边旁听" : "刚刚读到"}</span>}
+          <b>{publicTopic ?? (personal ? "窗边随聊" : room?.bookmark?.title ?? room?.title)}</b>
+          {article && room?.bookmark ? (
+            <button className="context-source" onClick={() => article.onLocate(room.bookmark!)}>原文 ↗</button>
+          ) : room?.context.at(-1) && (
+            <a className="context-source" href={readingHref(room.context.at(-1)!.url)} target="_blank" rel="noreferrer">原文 ↗</a>
           )}
         </div>
 
@@ -319,7 +309,7 @@ export function CabinModal({
               圆桌群聊 <small className="thread-count">{turns.length} 条</small>
               <small className="thread-tip">点谁，谁接话</small>
             </span>
-            {thread.away ? (
+            {thread.away && (
               <button
                 type="button"
                 className="thread-latest"
@@ -329,12 +319,6 @@ export function CabinModal({
                 <ArrowDown size={13} aria-hidden="true" />
                 {thread.unread ? `${thread.unread} 条新消息` : "回到最新"}
               </button>
-            ) : (
-              (article || publicDesk || cabinExtras || memorySlip) && (
-                <button type="button" aria-controls={flowId} onClick={thread.showDesk}>
-                  工具
-                </button>
-              )
             )}
           </div>
         )}
@@ -366,53 +350,36 @@ export function CabinModal({
                 </small>
               </section>
             )}
-            {article && room?.bookmark && !readerLed && !pinnedEvidence && (
-              <BookmarkTicket
-                mark={room.bookmark}
-                onLocate={() => article.onLocate(room.bookmark!)}
-              />
-            )}
-            {personal && !started ? (
-              <div className="gather-note window-welcome">
-                <small>
-                  <Feather size={13} /> 糯糯把椅子挪近了一点
-                </small>
+            {!started && personal && !publicTopic && (
+              <div className="window-welcome">
                 <p>来啦，坐会儿。今天过得怎么样？</p>
-                <span>不用先带一篇文章，心里挂着什么小事都可以慢慢说。</span>
+                <span>不用带文章，想聊什么直接说。</span>
               </div>
-            ) : !started && room?.bookmark ? null : !started && room && article ? (
-              <div className="gather-note">
-                {!(chat?.model && chat.preview) && (
-                  <>
-                    <small>
-                      <Feather size={13} /> 看山替你抄下这一句
-                    </small>
-                    <p>
-                      {leadSentence(
-                        room.context.at(-1)?.contentText ?? "",
-                        room.context.at(-1)?.title ?? "",
-                      )}
-                    </p>
-                    <span>
-                      {room.context.at(-1)?.origin === "sample"
-                        ? "想聊随时开口。"
-                        : r || loading
-                          ? "看山正在翻这篇，茶先温着。"
-                          : "点开聊才会递上这段摘录，放心。"}
-                    </span>
-                  </>
-                )}
-                <button className="paper-link" onClick={article.onPersonal}>
-                  不带文章，去窗边坐坐 →
-                </button>
-              </div>
-            ) : null}
+            )}
+            {!started && !personal && room && article && (
+              <section className="gather-note article-invite">
+                {room.bookmark ? <BookmarkTicket mark={room.bookmark} onLocate={() => article.onLocate(room.bookmark!)} /> :
+                  !(chat?.model && chat.preview) && <>
+                    <small><Feather size={13} /> 看山替你抄下这一句</small>
+                    <p>{leadSentence(room.context.at(-1)?.contentText ?? "", room.title)}</p>
+                  </>}
+                <div className="invite-actions">
+                  {!readerLed && <button className="room-continue is-primary" disabled={loading || !!draft.trim()} onClick={article.onNext}>
+                    {loading ? "看山正在翻阅原帖…" : "和糯糯聊聊 →"}
+                  </button>}
+                  <button className="paper-link" onClick={article.onPersonal}>先随便聊聊</button>
+                </div>
+              </section>
+            )}
+            {started && article && room?.bookmark && !readerLed && !pinnedEvidence && (
+              <BookmarkTicket mark={room.bookmark} onLocate={() => article.onLocate(room.bookmark!)} />
+            )}
             {memorySlip}
             {!publicTopic && inputs && publicDesk}
             {inputs && cabinExtras}
             {!publicTopic && article && room && !personal && (started || readerLed) && (
               <details className="context-details">
-                <summary>本轮阅读与原帖 · {room.context.length}</summary>
+                <summary>这次读到的 · {room.context.length}</summary>
                 {readerLed && room.bookmark && !pinnedEvidence && (
                   <BookmarkTicket
                     mark={room.bookmark}
@@ -424,13 +391,6 @@ export function CabinModal({
                     {t.title} ↗
                   </a>
                 ))}
-                {r && (
-                  <p>
-                    {r.radar.summaryTag}
-                    {room.context.at(-1)?.origin !== "sample" &&
-                      ` · 干货 ${r.radar.drynessScore} / 情绪 ${r.radar.anxietyScore} / 引流线索 ${r.radar.adRiskScore}`}
-                  </p>
-                )}
                 {!r && readerLed && (
                   <button className="paper-link" onClick={article.onRetry} disabled={loading}>
                     {loading ? "正在整理原文…" : "单独整理这篇的资料 →"}
@@ -443,7 +403,7 @@ export function CabinModal({
                   </button>
                 )}
                 <button className="paper-link" onClick={article.onPersonal}>
-                  不带文章，去窗边坐坐 →
+                  先随便聊聊
                 </button>
               </details>
             )}
@@ -473,162 +433,111 @@ export function CabinModal({
               onAddress={address}
               onOpenPick={onOpenPick}
             />
+            {article && !readerLed && started && !finished && (
+              <button
+                className="room-continue"
+                disabled={!!draft.trim()}
+                onClick={article.onNext}
+              >
+                听下一句{" "}
+                <small>
+                  {room.cursor} / {r?.dialogues.length}
+                </small>
+                <ArrowRight size={15} />
+              </button>
+            )}
+            {!readerLed && finished && !cardOpen && (
+              <button className="room-continue is-primary" onClick={() => setCardOpen(true)}>
+                接过看山的掌控卡 <ArrowRight size={15} />
+              </button>
+            )}
+            {chat?.model && chat.floor === "offer" && !chat.busy && !draft.trim() && (
+              <button type="button" className="paper-link" onClick={chat.onPass}>听另一位接话</button>
+            )}
           </div>
         </div>
+        {chat?.busy && <small className="compose-notice" role="status">伙伴在想怎么接…</small>}
+        {chat?.notice && (
+          <p className="room-error" role="status">
+            {chat.notice}
+          </p>
+        )}
+        {addressNotice && (
+          <small className="address-notice" role="status">
+            {addressNotice}
+          </small>
+        )}
+        {quoteDraft && (
+          <div className="quoted-memory" role="status">
+            <span>
+              已放进输入框，等你发送
+            </span>
+            <button type="button" onClick={quoteDraft.onRemove}>
+              撤下
+            </button>
+          </div>
+        )}
         <footer className="room-footer">
-          {room && (
-              <>
-                {article && !readerLed && !started && (
-                  <button
-                    className="room-continue is-primary"
-                    disabled={loading || !!draft.trim()}
-                    onClick={article.onNext}
-                  >
-                    {loading ? "看山正在翻阅原帖…" : "开聊 · 听糯糯说"}
-                    <ArrowRight size={17} />
-                  </button>
-                )}
-                {article && !readerLed && started && !finished && (
-                  <button
-                    className="room-continue"
-                    disabled={!!draft.trim()}
-                    onClick={article.onNext}
-                  >
-                    听下一句{" "}
-                    <small>
-                      {room.cursor} / {r?.dialogues.length}
-                    </small>
-                    <ArrowRight size={15} />
-                  </button>
-                )}
-                {!readerLed && finished && !cardOpen && (
-                  <button className="room-continue is-primary" onClick={() => setCardOpen(true)}>
-                    接过看山的掌控卡 <ArrowRight size={15} />
-                  </button>
-                )}
-                {publicTopic ? (
-                  <div className="reader-floor">
-                    <i />
-                    桌边旁听 · 只用这道题的公开材料
-                  </div>
-                ) : chat?.model ? (
-                  <div className="reader-floor pet-test-floor">
-                    <span
-                      role="status"
-                      title={`在线伙伴 · ${chat.model}`}
-                    >
-                      <i /> 在线伙伴 ·{" "}
-                      {chat.busy
-                        ? "正在接话…"
-                        : chat.floor === "reader"
-                          ? "话头留给你，不急着回。"
-                          : chat.shared
-                            ? "选段已放好，按需共读"
-                            : "想聊随时开口。"}
-                    </span>
-                    {chat.floor === "offer" && !chat.busy && !draft.trim() && (
-                      <button type="button" className="paper-link" onClick={chat.onPass}>
-                        听另一位接话
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  readerLed && (
-                    <div className="reader-floor" data-quiet-hint={!chat?.checking && started}>
-                      <i />
-                      {chat?.checking
-                        ? "正在确认接话方式…"
-                        : started
-                          ? "话头留给你，慢慢想，不着急回。"
-                          : "窗边的椅子一直空着，想到哪句都可以开口。"}
-                    </div>
-                  )
-                )}
-                {chat?.notice && (
-                  <p className="room-error" role="status">
-                    {chat.notice}
-                  </p>
-                )}
-                {addressNotice && (
-                  <small className="address-notice" role="status">
-                    {addressNotice}
-                  </small>
-                )}
-                {quoteDraft && (
-                  <div className="quoted-memory" role="status">
-                    <span>
-                      {quoteDraft.online
-                        ? "近况已放入草稿。按发送后，在线伙伴才会读到这句话。"
-                        : "近况已放入草稿。可以改写，发送前不会进入聊天。"}
-                    </span>
-                    <button type="button" onClick={quoteDraft.onRemove}>
-                      撤下
-                    </button>
-                  </div>
-                )}
-                <form
-                  className="chat-compose"
-                  data-addressed={addressed}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    submit();
-                  }}
-                >
-                  <input
-                    ref={entry}
-                    value={draft}
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={400}
-                    onCompositionStart={() => {
-                      composing.current = true;
-                      onDraftStart?.();
-                    }}
-                    onCompositionEnd={() => {
-                      composing.current = false;
-                    }}
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === "Enter" &&
-                        (e.nativeEvent.isComposing ||
-                          e.nativeEvent.keyCode === 229 ||
-                          composing.current)
-                      )
-                        e.preventDefault();
-                    }}
-                    onChange={(e) => {
-                      setAddressNotice("");
-                      onDraftStart?.();
-                      setDraft(e.target.value);
-                    }}
-                    aria-label="我也说一句"
-                    placeholder={started ? "我也说一句…" : "从你想说的那句开始…"}
-                  />
-                  {onSticker && (
-                    <StickerPicker
-                      onPick={(s) => {
-                        onDraftStart?.();
-                        compactNow();
-                        onSticker(s);
-                      }}
-                    />
-                  )}
-                  {onSaveDiary && (
-                    <button type="button" className="compose-diary" onClick={onSaveDiary}>
-                      <BookOpen size={15} />
-                      收进手账
-                    </button>
-                  )}
-                  <button
-                    className="compose-send"
-                    disabled={!draft.trim() || chat?.checking}
-                    aria-label="发送消息"
-                  >
-                    发送
-                  </button>
-                </form>
-              </>
-          )}
+          {room && <form
+            className="chat-compose"
+            data-addressed={addressed}
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <input
+              ref={entry}
+              value={draft}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={400}
+              onCompositionStart={() => {
+                composing.current = true;
+                onDraftStart?.();
+              }}
+              onCompositionEnd={() => {
+                composing.current = false;
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  (e.nativeEvent.isComposing ||
+                    e.nativeEvent.keyCode === 229 ||
+                    composing.current)
+                )
+                  e.preventDefault();
+              }}
+              onChange={(e) => {
+                setAddressNotice("");
+                onDraftStart?.();
+                setDraft(e.target.value);
+              }}
+              aria-label="我也说一句"
+              placeholder="说点什么…"
+            />
+            {onSticker && (
+              <StickerPicker
+                onPick={(s) => {
+                  onDraftStart?.();
+                  compactNow();
+                  onSticker(s);
+                }}
+              />
+            )}
+            {onSaveDiary && (
+              <button type="button" className="compose-diary" aria-label="收进手账" title="存进糯糯手账" onClick={onSaveDiary}>
+                <Bookmark size={17} />
+              </button>
+            )}
+            <button
+              className="compose-send"
+              disabled={!draft.trim() || chat?.checking}
+              aria-label="发送消息"
+            >
+              发送
+            </button>
+          </form>}
         </footer>
       </div>
     </PaperDialog>

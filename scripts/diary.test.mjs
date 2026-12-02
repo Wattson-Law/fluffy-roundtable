@@ -344,3 +344,10 @@ test("direct clips retain earlier quotes and deduplicate the selected passage", 
   assert.deepEqual(day.clips.map(m=>m.excerpt), ["慢慢读。","先坐下。"]);
   assert.equal(day.quote,mark.excerpt);
 });
+
+test("two answers with normalized variants of one title count as one topic", () => {
+  const day = { date: "2026-12-01", updatedAt: 0, readingCount: 2 };
+  const rows = ["  什么是ＡＩ？", "什么是AI?  "].map((title, i) => ({ title, url: `/answer/${i}`, readAt: at(12, 1) }));
+  assert.equal(buildDiarySummary(day, rows).readingCount, 1);
+  assert.equal(buildDiarySummary(day, []).readingCount, 2, "legacy count when trail unavailable");
+});

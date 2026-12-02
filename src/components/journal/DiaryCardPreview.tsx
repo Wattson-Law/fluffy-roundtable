@@ -51,13 +51,13 @@ export function DiaryCardPreview({ day, summary }: DiaryCardData) {
     <aside className="diary-preview">
       <h3>
         <ImageIcon size={18} />
-        4:5 分享卡片实时预览
+        分享卡片
       </h3>
       <div ref={host} className="card-canvas" />
       <div className="export-actions">
         <button onClick={download}>
           <Download size={15} />
-          下载 4:5 高清 PNG 日记卡
+          保存图片
         </button>
         <button
           disabled={!day.quote}
@@ -71,7 +71,7 @@ export function DiaryCardPreview({ day, summary }: DiaryCardData) {
           }}
         >
           <Copy size={15} />
-          复制今日金句
+          复制金句
         </button>
       </div>
       <small role="status">{status}</small>

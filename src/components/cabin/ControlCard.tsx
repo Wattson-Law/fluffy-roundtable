@@ -45,7 +45,7 @@ export function ControlCard({
         {room.committed ? "已收进猫咖手账" : "我拍板，收进手账"}
       </button>
       {room.committed && onOpenJournal && (
-        <button className="journal-link" onClick={onOpenJournal}>翻开猫咖手账 →</button>
+        <button className="journal-link" onClick={onOpenJournal}>翻开糯糯手账 →</button>
       )}
     </section>
   );

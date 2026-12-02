@@ -110,3 +110,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.folded { padding: 4px 0; border: 0; }
+.folded .bar { justify-content: center; gap: 8px; }
+.folded .bar h3, .folded .bar button { font: 12px/1.5 var(--ui, sans-serif); color: #756955; }
+.folded .bar button { min-height: 26px; border: 0; text-decoration: underline; text-underline-offset: 3px; background: transparent; }
+.folded .notice:empty { display: none; }

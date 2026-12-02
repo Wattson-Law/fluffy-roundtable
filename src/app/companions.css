@@ -223,7 +223,8 @@
   filter: drop-shadow(0 8px 20px #513b2829);
 }
 .room-dialog::backdrop {
-  background: #44301a08;
+  background: rgba(46, 36, 26, .28);
+  backdrop-filter: blur(4px);
 }
 .cabin-paper {
   border: 1px solid #e3d8c9;
@@ -254,10 +255,7 @@
 }
 .sound-switch,
 .rest-trigger {
-  display: inline-grid;
-  place-items: center;
-  min-width: 32px;
-  min-height: 32px;
+  margin-left: auto; height: 30px; min-height: 30px; padding: 0 12px; font-size: 12px;
 }
 .rest-trigger,
 .rest-controls {
@@ -307,29 +305,8 @@
 .room-context b {
   color: #564a3b;
 }
-.room-context:has(.pinned-source) b {
-  position: absolute;
-  clip-path: inset(100%);
-}
-.pinned-source {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-  text-align: left;
-}
-.pinned-source q {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-.pinned-source span {
-  color: var(--clay);
-  white-space: nowrap;
-  font-size: 11px;
-}
+.room-context[data-personal="true"] { align-self: flex-start; border-radius: 999px; }
+.context-source { margin-inline-start: auto; flex: none; font-size: 12px; color: var(--clay); }
 .room-flow {
   background: white;
   padding: 4px 8px;
@@ -369,16 +346,13 @@
   gap: 3px;
 }
 .sticker-message img {
-  width: 85px;
-  height: 85px;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px #64442533);
+  width: 56px; height: 56px; object-fit: contain;
 }
 .sticker-message button {
   font-size: 11px;
   border: 1px solid var(--edge);
   border-radius: 20px;
-  padding: 3px 10px;
+  padding: 2px 8px;
   background: #faf5eb;
 }
 .chat-compose {
@@ -418,16 +392,10 @@
   position: relative;
 }
 .sticker-sheet {
-  position: absolute;
-  right: -50px;
-  bottom: 40px;
-  background: white;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  width: 232px;
-  padding: 12px;
-  box-shadow: 0 8px 26px #3e301d30;
-  color: #473c30;
+  position: absolute; right: 0; bottom: calc(100% + 10px);
+  width: min(232px, calc(100vw - 132px)); max-width: 268px; max-height: 210px; overflow-y: auto;
+  background: #fffdf9; color: #473c30; border: 1px solid var(--edge); border-radius: 12px;
+  padding: 10px; box-shadow: 0 10px 28px rgba(46, 36, 26, .14);
 }
 .sticker-tabs,
 .sticker-grid {
@@ -609,12 +577,11 @@
   gap: 15px;
 }
 .diary-head h2 {
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 750;
+  font-size: 20px; font-weight: 700;
 }
 .diary-head h2 img {
-  width: 64px;
-  height: 64px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
 }
 .diary-head .icon-b {
@@ -627,9 +594,13 @@
   justify-content: center;
 }
 .date-tools button {
-  min-width: 23px;
+  display: inline-grid; place-content: center; width: 32px; height: 32px; border-radius: 50%;
 }
+.diary-dialog:focus { outline: none; }
+.date-tools button:focus-visible { outline: 2px solid #a67037; outline-offset: 2px; }
+.date-tools button:hover:not(:disabled) { background: #f3eadb; }
 .mood-week button {
+  width: 28px; height: 28px;
   display: grid;
   justify-items: center;
   color: #786455;
@@ -660,7 +631,7 @@
   padding: clamp(12px, 1.6vw, 22px);
 }
 .diary-page {
-  background: white;
+  min-width: 0; background: #fdfaf4;
 }
 .diary-page section + section,
 .saved-cards {
@@ -668,9 +639,8 @@
 }
 .diary-page h3,
 .diary-preview h3 {
-  font-size: 16px;
-  font-weight: 700;
-  margin-bottom: 9px;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: #7a6b5a;
+  margin-bottom: 8px;
 }
 .diary-page h3 svg {
   width: 17px;
@@ -688,7 +658,9 @@
   margin-top: 5px;
 }
 .diary-read {
-  border: 1px solid var(--edge);
+  border: 1px solid var(--edge); background: #fffdf9; border-radius: 999px;
+  width: fit-content; max-width: min(100%, 30em); padding: 4px 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .diary-clip,
 .diary-page blockquote {
@@ -696,9 +668,11 @@
   color: #604330;
 }
 .diary-clip small {
-  display: block;
-  color: #846f5b;
+  display: flex; width: min(100%, 31em); gap: 3px; color: #846f5b; font-size: 11.5px; margin-top: 3px;
 }
+.diary-clip small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diary-clip, .diary-page blockquote { border-inline-start: 3px solid #ce9754; background: #f8f0e4; }
+.day-summary { font-size: 13px; color: #614f3e; }
 .mood-chips,
 .mood-chips form {
   display: flex;
@@ -726,30 +700,21 @@
 .diary-page textarea {
   width: 100%;
   resize: vertical;
-  min-height: 67px;
+  min-height: 49px;
   padding: 10px 12px;
-  border: 1px solid #d9cdbd;
+  border: 1px solid #e9dfd1; background: #fffdfa;
   border-radius: 9px;
   font-size: 14px;
 }
 .stamp-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: 8px;
+  display: flex; flex-wrap: wrap; gap: 6px;
 }
 .stamp-row > div {
-  border: 1px solid var(--edge);
-  border-radius: 9px;
-  background: var(--card-paper);
-  padding: 7px;
-  font-size: 12px;
+  display: flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px;
+  border: 1px solid #e6d9c8; border-radius: 999px; background: #fffaf1; color: #735a43; font-size: 11.5px;
 }
 .stamp-row img {
-  float: left;
-  width: 42px;
-  height: 45px;
-  object-fit: contain;
+  width: 28px; height: 28px; object-fit: contain;
 }
 .stamp-row small,
 .stamp-row b {
@@ -778,7 +743,7 @@
   display: block;
   margin: 12px auto 17px;
   border-radius: 9px;
-  box-shadow: 0 5px 16px #5d472a20;
+  border: 6px solid #fffdf9; box-shadow: 0 6px 18px #5d472a25, 0 1px 3px #5d472a18;
 }
 .export-actions {
   flex-wrap: wrap;
@@ -789,11 +754,11 @@
   background: #fffaf2;
   color: var(--clay);
   border: 1px solid #d7b5a0;
-  border-radius: 8px;
-  padding: 9px;
-  font-size: 12px;
+  border-radius: 999px; height: 34px; width: auto;
+  padding: 0 14px; font-size: 13px;
 }
 .export-actions button:first-child {
+  padding-inline: 18px;
   background: var(--clay);
   color: white;
 }
@@ -901,13 +866,6 @@
   .room-scene.at-table {
     height: clamp(93px, 17dvh, 130px);
   }
-  .chat-compose .compose-diary {
-    font-size: 11px;
-    padding-inline: 5px;
-  }
-  .chat-compose .compose-diary svg {
-    display: none;
-  }
   .diary-dialog {
     width: 100vw;
     max-height: 100dvh;
@@ -918,15 +876,11 @@
     padding: 10px;
   }
   .diary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .diary-head {
     flex-wrap: wrap;
     gap: 4px;
-  }
-  .diary-head h2 img {
-    width: 42px;
-    height: 42px;
   }
   .diary-head .icon-b {
     order: 1;
@@ -1199,20 +1153,16 @@
 .cabin-paper[data-chat-first="true"] .thread-bar { min-height: 25px; padding-block: 0; }
 .cabin-paper[data-chat-first="true"] .room-footer { padding-top: 3px; }
 @media (min-width: 761px) {
-  .cabin-paper[data-chat-first="true"] .room-footer:has(> .reader-floor:first-child + .chat-compose:last-child) {
-    display: grid; grid-template-columns: minmax(110px,21%) 1fr; align-items: center;
-  }
   .cabin-paper[data-chat-first="true"] .chat-compose { margin-top: 0; }
   .round-message:not([data-speaker="user"]) .message-column:has(> .sticker-message) {
     display: grid; grid-template-columns: minmax(0,auto) auto; align-items: start; column-gap: 8px;
   }
+  .round-message .message-column:has(> .pick-rec-list):has(> .sticker-message) { grid-template-columns: minmax(0, 1fr) auto; }
   .message-column:has(> .sticker-message) > .beat-group { grid-column: 1; }
   .round-message:not([data-speaker="user"]) .sticker-message { grid-column: 2; grid-row: 1 / 3; justify-items: center; }
-  .sticker-message img { width: 65px; height: 65px; }
 }
 @media (max-width: 760px) {
   .sticker-message { display: flex; align-items: end; gap: 5px; }
-  .sticker-message img { width: 53px; height: 53px; }
 }
 .stage-camera:has([data-speaking="true"])::after {
   content: ""; pointer-events: none; position: absolute; z-index: 6; top: 58%; left: var(--glow-x);
@@ -1224,32 +1174,28 @@
 .stage-camera:has([data-speaking="true"][data-speaker="owl"]) { --glow-x: 57%; }
 .stage-camera:has([data-speaking="true"][data-speaker="shiba"]) { --glow-x: 72%; }
 @media (max-width: 760px) {
-  /* The textbox already invites a reply. Keep its idle hint accessible, not a separate row. */
-  .cabin-paper[data-chat-first="true"] .reader-floor[data-quiet-hint="true"] {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
   .cabin-paper[data-chat-first="true"] .chat-compose { margin-top: 0; }
 }
 
 /* A pick is part of the speaker’s turn, not another chat bubble. */
-.pick-rec-stack {
+.pick-rec-list {
   grid-column: 1 / -1; display: grid; gap: 5px; margin-top: 5px;
-  width: 24rem; min-width: 0; max-width: 100%;
+  width: 34rem; min-width: 0; max-width: 100%;
 }
 .pick-rec-card {
-  display: grid; gap: 3px; min-width: 0; padding: 8px 12px; text-align: left;
+  display: grid; gap: 3px; min-width: 0; padding: 8px 10px; text-align: left;
   background: #fffdf8; color: #243d34; border: 1px solid #c8d2c2; border-radius: 11px;
   transition: border-color .16s, box-shadow .16s;
 }
 .pick-rec-badge {
   justify-self: start; border-radius: 4px; padding: 0 5px; background: #edf1e8;
-  color: #4c6049; font-size: 10px; line-height: 16px; letter-spacing: .06em;
+  color: #4c6049; font-size: 10px; line-height: 14px; letter-spacing: .06em;
 }
 .pick-rec-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  overflow: hidden; overflow-wrap: anywhere; font-size: 14px; line-height: 1.35;
+  overflow: hidden; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.35;
 }
-.pick-rec-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; color: #59685e; font-size: 11px; }
+.pick-rec-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; line-height: 1.25; color: #59685e; font-size: 11px; }
 .pick-rec-cta { margin-left: auto; color: #365b49; font-weight: 650; white-space: nowrap; }
 .pick-rec-card:focus-visible { outline: 2px solid #4e785d; outline-offset: 2px; }
 @media (hover: hover) {
@@ -1258,3 +1204,29 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .pick-rec-card:hover { transform: translateY(-1px); }
 }
+
+@media (min-width: 640px) {
+  .pick-rec-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .message-column:has(> .pick-rec-list) { width: 40rem; }
+}
+/* Give the invitation its own space, without reserving a full chat history below it. */
+@media (min-width: 901px) {
+  .room-dialog:has(.cabin-paper[data-empty="true"]):not(.resting) { height: min(640px, calc(100dvh - 20px)); }
+}
+.cabin-paper[data-empty="true"] .room-flow-content {
+  min-height: 100%; display: flex; flex-direction: column; justify-content: safe center;
+}
+.cabin-paper[data-empty="true"] .room-flow { background: #fdfbf6; border-radius: 12px; }
+.window-welcome { text-align: center; margin: 12px 0 6px; }
+.window-welcome p { font: 600 18px/1.6 var(--serif); color: #594638; }
+.window-welcome span, .compose-notice { font-size: 12px; color: #786c60; }
+.thread-tip { font-size: 11.5px; color: #726f67; }
+.article-invite .bookmark-ticket { margin: 0; }
+.invite-actions { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+.room-continue { min-height: 0; width: auto; max-width: 200px; height: 34px; padding: 0 16px; border-radius: 999px; }
+.room-flow-content > .room-continue { margin: 8px auto 4px; }
+.chat-compose button:is(.picker-trigger,.compose-diary):not(:disabled) {
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #826b57;
+}
+.chat-compose :is(.picker-trigger,.compose-diary):is(:hover,:focus-visible,[aria-expanded="true"]) { background: #f5ece1; }
+.chat-compose button.compose-send { width: auto; height: 32px; padding: 0 15px; border-radius: 999px; font-weight: 600; }

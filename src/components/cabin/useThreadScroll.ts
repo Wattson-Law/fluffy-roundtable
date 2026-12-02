@@ -31,12 +31,6 @@ export function useThreadScroll(turns?: Turn[]) {
       markAway();
     }
   }
-  function showDesk() {
-    markAway();
-    viewport.current?.scrollTo({ top: 0 });
-    viewport.current?.focus({ preventScroll: true });
-  }
-
   useLayoutEffect(() => {
     const el = viewport.current;
     if (el && tail && following.current) el.scrollTop = el.scrollHeight;
@@ -63,7 +57,6 @@ export function useThreadScroll(turns?: Turn[]) {
     onScroll,
     followLatest,
     markAway,
-    showDesk,
     away: leftAt !== null,
     unread,
   };

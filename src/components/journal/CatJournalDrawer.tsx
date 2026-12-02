@@ -27,22 +27,11 @@ export function CatJournalDrawer({
   onLocate: (m: PassageBookmark) => void;
 }) {
   return (
-    <PaperDialog label="猫咖手账" className="shelf-dialog diary-dialog" onClose={onClose}>
+    <PaperDialog focusContainer label="猫咖手账" className="shelf-dialog diary-dialog" onClose={onClose}>
       <DiaryWorkspace entries={entries} history={history} onClose={onClose} onLocate={onLocate}>
-        <details className="saved-cards" open={entries.length > 0}>
-          <summary>已收好的掌控卡 · {entries.length}</summary>
-          <p className="muted">
-            {entries.length
-              ? `已收录 ${entries.length} 张 · 每张都是你亲自拍板留下的小凭证。`
-              : "只收下你亲自拍板的卡片。一起翻过的原帖和那天的暖话，都会悄悄夹在里面。"}
-          </p>
-          {!entries.length ? (
-            <div className="shelf-empty">
-              <img src={art.sleeping} alt="睡着的糯糯" />
-              <p>第一张卡片的位置，一直给你暖着。</p>
-            </div>
-          ) : (
-            entries.map((e) => (
+        {entries.length > 0 && <details className="saved-cards" open>
+          <summary>已收好的小卡片 · {entries.length}</summary>
+          {entries.map((e) => (
               <article key={e.id} className="decision-paper journal-entry">
                 <img
                   className="journal-cat"
@@ -77,9 +66,8 @@ export function CatJournalDrawer({
                   ))}
                 </div>
               </article>
-            ))
-          )}
-        </details>
+          ))}
+        </details>}
       </DiaryWorkspace>
     </PaperDialog>
   );

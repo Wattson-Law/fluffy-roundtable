@@ -29,10 +29,10 @@ export function ListeningDesk({
   const canPlay = !!topic && (hasMoreLines || !!upNext);
   return (
     <section className="listening-desk" aria-label="旁听话题">
-      <header>
+      {topic && <header>
         <strong>桌边选题</strong>
         {topic && <small>{source}</small>}
-      </header>
+      </header>}
       {topic && (
         <div className="listening-topic">
           <b>{topic.title}</b>
@@ -54,7 +54,7 @@ export function ListeningDesk({
       <div className="listening-actions">
         {!topic && !searching && (
           <button type="button" onClick={act(desk.pickHot)}>
-            让伙伴挑新闻
+            聊点新闻
           </button>
         )}
         {topic && hasMoreLines && !continuous && (
@@ -88,11 +88,6 @@ export function ListeningDesk({
             {scope ? `再找「${scope}」` : "听点科技的"}
           </button>
         )}
-      </div>
-      <footer>
-        {continuous
-          ? "伙伴会慢慢接到下一题，你一动笔就停。"
-          : "也可以说「聊点科技的」。"}
         {onCompose && (
           <button
             type="button"
@@ -104,7 +99,8 @@ export function ListeningDesk({
             我来出题
           </button>
         )}
-      </footer>
+      </div>
+      {continuous && <footer>伙伴会慢慢接到下一题，你一动笔就停。</footer>}
     </section>
   );
 }

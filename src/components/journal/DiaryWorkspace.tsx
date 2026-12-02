@@ -65,7 +65,7 @@ export function DiaryWorkspace({
     [days, date],
   );
   const summary = useMemo(() => buildDiarySummary(day, history, entries), [day, history, entries]);
-  const reads = history.filter((r) => localDateKey(new Date(r.readAt)) === date);
+  const reads = summary.readTitles;
   const clips = [
     ...new Map(
       [
@@ -94,7 +94,7 @@ export function DiaryWorkspace({
       <header className="diary-head">
         <h2>
           <img src={stickerArt("nuonuo_wave")} alt="" />
-          糯糯阅读日记手账
+          糯糯手账
         </h2>
         <div className="date-tools">
           <div>
@@ -142,33 +142,29 @@ export function DiaryWorkspace({
       </header>
       <div className="diary-grid">
         <div className="diary-page">
+          {reads.length > 0 && <section>
+            <h3><BookOpen />今天读到</h3>
+            {reads.map((title) => <p className="diary-read" key={title} title={title}>{title}</p>)}
+          </section>}
           <section>
-            <h3>
-              <BookOpen />
-              今日读过与摘录
-            </h3>
-            {reads.map((r) => (
-              <p className="diary-read" key={r.url}>
-                {r.title}
-              </p>
-            ))}
+            <h3>今日摘句</h3>
             {clips.map((m) => (
               <button className="diary-clip" key={bookmarkKey(m)} onClick={() => onLocate(m)}>
                 <q>{m.excerpt}</q>
-                <small>《{m.title}》 ↗</small>
+                <small title={m.title}><span>—— {m.title}</span> ↗</small>
               </button>
             ))}
             {day.quote && !clips.some((m) => m.excerpt === day.quote) && (
               <blockquote>{day.quote}</blockquote>
             )}
             {!clips.length && !day.quote && (
-              <p className="muted">读到想留下的句子，划选后点「摘进手账」。</p>
+              <p className="muted">今天哪句话让你停了一下？划选后点「摘进手账」。</p>
             )}
           </section>
           <section>
             <h3>
               <Tag />
-              情绪标签
+              今日心情
             </h3>
             <div className="mood-chips">
               {[...new Set([...moods, ...tags])].map((t) => (
@@ -202,30 +198,28 @@ export function DiaryWorkspace({
           <section>
             <h3>
               <Feather />
-              <label htmlFor="diary-reflection">当天一句话读后感</label>
+              <label htmlFor="diary-reflection">随手一句</label>
             </h3>
             <textarea
               id="diary-reflection"
               key={date}
               defaultValue={day.reflection}
               maxLength={300}
-              placeholder="读到这里，想给自己说点什么？"
+              placeholder="想到什么就写什么…"
               onChange={(e) => patch({ reflection: e.target.value })}
             />
           </section>
           <section>
-            <h3>今日阅读情绪小结 & 伙伴印章</h3>
-            <blockquote>
-              <b>{summary.headline}</b>
-              <br />
-              {summary.lines.at(-1)}
-            </blockquote>
+            <h3>今日小结</h3>
+            <p className="day-summary">{summary.headline}</p>
+          </section>
+          <section>
+            <h3>伙伴爪印</h3>
             <div className="stamp-row">
               {stamps.map((s) => (
-                <div key={s.pet}>
+                <div key={s.pet} title={summary.petNotes.find((n) => n.speaker === s.pet)?.text ?? s.note}>
                   <img src={stickerArt(s.img)} alt="" />
                   <b>{s.name}</b>
-                  <small>{summary.petNotes.find((n) => n.speaker === s.pet)?.text ?? s.note}</small>
                 </div>
               ))}
             </div>

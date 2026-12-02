@@ -73,6 +73,6 @@
   outline-offset: 3px;
 }
 
-.listening-desk:not(:has(.listening-topic)) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-block: 6px; padding-block: 6px; }
-.listening-desk:not(:has(.listening-topic)) header strong { font-size: 14px; }
-.listening-desk:not(:has(.listening-topic)) footer { flex-basis: 100%; }
+.listening-desk:not(:has(.listening-topic)) { border: 0; background: none; padding: 0; margin: 8px 0; }
+.listening-actions { justify-content: center; }
+.listening-actions button { height: 30px; padding: 0 12px; border-radius: 999px; background: #fffcf6; }
