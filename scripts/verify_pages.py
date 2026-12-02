@@ -74,6 +74,10 @@ def check(browser, base, width, shots):
         assert d['x'] + d['width'] + 24 <= c['x'] and d['y'] > 415
         pet.click()
     expect(diary).to_have_count(0); expect(cabin).to_have_count(0)
+    # Opening the diary left focus on a dock control. Chromium restores that focus on
+    # reload (version dependent), and the dock legitimately wakes on focus, so a fresh
+    # load would render data-frame="15" instead of the sleeping 0 this step asserts.
+    page.evaluate('document.activeElement instanceof HTMLElement && document.activeElement.blur()')
     page.reload(); expect(diary).to_have_attribute('data-frame','0')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     if shots: page.screenshot(path=shots/f'feed-{width}.png')
