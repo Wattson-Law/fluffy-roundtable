@@ -1693,36 +1693,8 @@ button:disabled {
   width: 5px;
   height: 5px;
 }
-.gather-scene,
-.gather-scene img {
-  position: absolute;
-}
-.gather-scene {
-  inset: 0;
-  transition: opacity .48s ease;
-}
-.gather-scene img {
-  -o-object-fit: contain;
-     object-fit: contain;
-  transform-origin: center bottom;
-}
-.room-host { z-index: 3; left: 48%; bottom: 43%; width: 21%; height: 49%; }
-.arr-cat { z-index: 4; left: 5%; bottom: 7%; width: 26%; height: 55%; }
-.arr-owl { z-index: 1; left: 25%; bottom: 43%; width: 21%; height: 48%; }
-.arr-dog { z-index: 4; left: 69%; bottom: 7.5%; width: 26%; height: 55%; }
-.gather-scene :is(.room-host, .arr-cat, .arr-owl, .arr-dog) { -o-object-position: center bottom; object-position: center bottom; }
-.arriving .arr-owl {
-  animation: owl-arrives 1.35s 0.34s both;
-}
-.arriving .arr-cat {
-  animation: cat-arrives 1.27s 0.61s both;
-}
-.arriving .arr-dog {
-  animation: dog-arrives 1.31s 0.87s both;
-}
 /* The room stays put. Only a real handoff changes the two approved poses at a seat. */
 .table-ensemble { position: absolute; inset: 0; opacity: 0; transition: opacity .64s ease; pointer-events: none; }
-.at-table .gather-scene { opacity: 0; }
 .at-table .table-ensemble { opacity: 1; pointer-events: auto; }
 .at-table::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -2184,58 +2156,6 @@ button:disabled {
     transform: none;
   }
 }
-@keyframes owl-arrives {
-  0% {
-    opacity: 0;
-    transform: translate(245%, 8%) scale(0.16);
-  }
-  45% {
-    opacity: 1;
-    transform: translate(90%, -29%) scale(0.6) rotate(-7deg);
-  }
-  84% {
-    transform: translate(4%, -5%) scale(1.03);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes cat-arrives {
-  0% {
-    opacity: 0;
-    transform: translateX(435%) scale(0.82);
-  }
-  12% {
-    opacity: 1;
-  }
-  75% {
-    transform: translate(40%, -5%) scale(0.94);
-  }
-  94% {
-    transform: translateX(-2%) scale(1, 0.96);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes dog-arrives {
-  0% {
-    opacity: 0;
-    transform: translate(-38%, -77%) scale(0.15);
-  }
-  18% {
-    opacity: 1;
-  }
-  70% {
-    transform: translate(-6%, -24%) scale(0.62);
-  }
-  93% {
-    transform: translateY(-1%) scale(1.04, 0.95);
-  }
-  100% {
-    transform: none;
-  }
-}
 @media (max-width: 760px) {
   .reading-mast > div {
     gap: 14px;
@@ -2397,7 +2317,7 @@ button:disabled {
 @media (max-height: 650px) {
   .room-scene { height: clamp(104px, 20dvh, 146px); }
   /* When the keyboard shortens the window, keep the book on the table, not on the floor. */
-  .gather-scene, .table-ensemble { inset: 0 auto 0 50%; height: 100%; width: auto; max-width: 100%; aspect-ratio: 2.12; translate: -50% 0; }
+  .table-ensemble { inset: 0 auto 0 50%; height: 100%; width: auto; max-width: 100%; aspect-ratio: 2.12; translate: -50% 0; }
   .scene-label { top: 3px; left: 4px; font-size: 9px; }
 }
 @media (max-height: 500px) {
@@ -2431,7 +2351,7 @@ button:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-scene, .gather-scene, .table-ensemble, .bench-seat, .bench-seat::before, .bench-seat img, .seat-voice { transition: none; }
+  .room-scene, .table-ensemble, .bench-seat, .bench-seat::before, .bench-seat img, .seat-voice { transition: none; }
   .round-message[data-new="true"],
   .room-dialog[open],
   .shelf-dialog[open],
@@ -2979,15 +2899,6 @@ button.evidence-card { width: 100%; text-align: left; }
   height: 88%;
   left: 0;
   bottom: 12%;
-}
-.dock-cat {
-  position: absolute;
-  bottom: 13%;
-  right: 3%;
-  width: 47%;
-  height: 67%;
-  -o-object-fit: contain;
-     object-fit: contain;
 }
 .pet-rail {
   bottom: 9%;
@@ -3833,7 +3744,7 @@ button.evidence-card { width: 100%; text-align: left; }
 .hot-reading-list .zh-card:hover {
   border-color: #d9b48a;
 }
-.window-pet:after {
+.window-pet:after, .diary-pet:after {
   content: "";
   position: absolute;
   left: 0;
@@ -3883,20 +3794,6 @@ button.evidence-card { width: 100%; text-align: left; }
   }
   .stamp-row img { grid-row: span 2; }
   .reading-feed:has(.reader-article) { padding-bottom: 180px; }
-  .window-dock {
-    inset: auto 0 0;
-    flex-direction: row;
-    align-items: center;
-    justify-content: end;
-    gap: 10px;
-    min-height: 80px;
-    padding: 2px 12px max(4px, env(safe-area-inset-bottom));
-    background: var(--card-paper);
-    border-top: 1px solid var(--edge);
-  }
-  .window-dock .window-pet { width: 100px; height: 76px; flex: none; }
-  .window-dock .window-toast { margin-right: auto; max-width: calc(100% - 110px); }
-  .window-dock .cat-note { margin-right: auto; }
   .reading-main { padding-bottom: 110px; }
   html { scroll-padding-bottom: 100px; }
 }
@@ -3910,12 +3807,64 @@ button.evidence-card { width: 100%; text-align: left; }
 
 /* On the plaza, the window sill gets its own strip below the side shelves. */
 @media (min-width: 901px) {
-  .reading-app:has(.community-feed) .window-dock { flex-direction: row; align-items: center; gap: 10px; }
-  .reading-app:has(.community-feed) .window-pet { width: clamp(130px, 13vw, 180px); height: 128px; }
-  .reading-app:has(.community-feed) .window-toast { max-width: clamp(140px, 14vw, 190px); }
   .reading-app:has(.community-feed) .reading-side { max-height: max(220px, calc(100dvh - 380px)); overflow-y: auto; scrollbar-width: thin; }
   .reading-side .roster-row { margin-block: 3px; }
 }
+
+/* The two sills belong to different reading tools. Keep their hit areas in the margins. */
+.window-dock, .diary-dock {
+  position: fixed; z-index: 30; bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: row; align-items: end; gap: 5px; pointer-events: none;
+}
+.window-dock { right: max(12px, env(safe-area-inset-right)); }
+.diary-dock { left: max(12px, env(safe-area-inset-left)); }
+.diary-dock > *, .window-dock > * { pointer-events: auto; }
+.window-pet, .diary-pet { position: relative; width: 95px; height: 94px; flex: none; }
+.window-pet .pet-ink, .diary-pet > img {
+  position: absolute; left: 3%; bottom: 13%; width: 94%; height: 87%; -o-object-fit: contain; object-fit: contain;
+}
+.diary-pet { filter: drop-shadow(0 4px 6px #57452a1f); }
+.pet-caption { right: 50%; transform: translateX(50%); white-space: nowrap; font-weight: 650; }
+.pet-caption b { color: #835b35; border-radius: 20px; background: #f6ead2; padding: 0 4px; }
+.dock-guide { width: 132px; margin: 0 0 13px; padding: 9px 12px; font-size: 11px; }
+.dock-guide strong { font-size: 11px; color: var(--forest); }
+.dock-guide p { margin: 3px 0; }
+.dock-guide .toast-enter { font-size: 11px; }
+.diary-dock .cat-note { position: absolute; left: 0; bottom: 100%; }
+@media (min-width: 1261px) {
+  .reading-main { width: calc(100% - 490px); padding-inline: 0; }
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  .reading-main { padding-inline: 112px; }
+}
+/* On smaller screens keep the action, not a pair of text balloons over the feed. */
+@media (max-width: 1260px) {
+  .dock-guide { width: auto; margin: 0 0 12px; padding: 0; border-radius: 20px; }
+  .dock-guide :is(strong, p, .toast-close) { display: none; }
+  .dock-guide .toast-enter { display: block; margin: 0; padding: 7px; white-space: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  .window-dock, .diary-dock { flex-direction: column; align-items: center; }
+  .diary-dock .dock-guide { order: -1; }
+  .dock-guide { margin: 0; }
+}
+@media (max-width: 760px) {
+  .window-pet, .diary-pet { width: clamp(48px, calc(50vw - 102px), 84px); height: 68px; }
+  .reading-main { padding-bottom: 110px; }
+  html { scroll-padding-bottom: 96px; }
+  .window-dock, .diary-dock { bottom: max(7px, env(safe-area-inset-bottom)); }
+  .reading-app:has(.diary-dock)::after { content: ''; position: fixed; inset: auto 0 0; height: calc(76px + env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); background: var(--card-paper); z-index: 29; pointer-events: none; }
+}
+
+.room-scene, .room-scene.at-table { height: clamp(214px,31dvh,286px); }
+.stage-art { position: absolute; inset: 0; width: 100%; height: 100%; -o-object-fit: cover; object-fit: cover; -o-object-position: 50% 42%; object-position: 50% 42%; pointer-events: none; }
+.arrival-film { opacity: 0; transition: opacity 280ms ease; }
+.arrival-film[data-playing="true"] { opacity: 1; }
+.stage-skip { position: absolute; z-index: 8; right: 8px; top: 7px; padding: 4px 10px; border-radius: 20px; background: #fffaf0e8; color: #644e38; font-size: 11px; }
+.alive-stage .table-ensemble { inset: 0; width: 100%; max-width: none; aspect-ratio: auto; translate: none; }
+.alive-stage.at-table .bench-seat:is([data-speaker="owl"],[data-speaker="kanshan"]) { height: calc(74% + 10px); }
+@media (max-width: 760px) { .room-scene, .room-scene.at-table { height: clamp(176px,24dvh,220px); } }
+@media (max-height: 540px) { .room-scene, .room-scene.at-table { height: 82px; } }
 .hover\:-translate-y-0\.5:hover {
   --tw-translate-y: -0.125rem;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
