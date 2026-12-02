@@ -38,7 +38,7 @@ export function QuestionDetail({
       </button>
 
       <div className="zh-card mb-3 rounded-lg p-4">
-        <h1 className="text-[19px] font-bold leading-snug text-zh-text">{title}</h1>
+        <h1 tabIndex={-1} className="text-[19px] font-bold leading-snug text-zh-text">{title}</h1>
         <p className="mt-1.5 text-[12.5px] text-zh-sub">
           {loading ? "正在翻开回答…" : `${items.length} 个回答`}
         </p>

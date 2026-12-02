@@ -48,6 +48,7 @@ export function CabinModal({
   draft,
   setDraft,
   onClose,
+  onOpenPick,
   onFoldStart,
   onDraftStart,
   onSay,
@@ -68,6 +69,7 @@ export function CabinModal({
   draft: string;
   setDraft: (s: string) => void;
   onClose: () => void;
+  onOpenPick?: (pickId: string) => void;
   onFoldStart?: () => void;
   onDraftStart?: () => void;
   onRestChange?: (rest: boolean) => void;
@@ -469,6 +471,7 @@ export function CabinModal({
               onHandOff={onDispose ? handOff : undefined}
               attachment={attachment}
               onAddress={address}
+              onOpenPick={onOpenPick}
             />
           </div>
         </div>

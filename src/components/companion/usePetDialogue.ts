@@ -170,6 +170,8 @@ export function usePetDialogue() {
       )
         throw Error(typeof j.error === "string" ? j.error : "invalid_reply");
       if (!c.signal.aborted) {
+        // j.reply / j.replies 原封不动透传（含看山的 recommendations 真实荐帖），
+        // settleSpeech / appendRelayReply 会把它写进对应 Turn，供 RoundThread 渲染卡片。
         const updated = updateBook((b) =>
           settleSpeech(b, room.key, anchor, j.reply, Date.now(), "model"),
         );

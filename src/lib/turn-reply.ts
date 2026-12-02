@@ -1,9 +1,10 @@
 import type { Speaker, QuoteRef } from "@/types";
 import type { Room } from "./companion";
-import { correctedConcern, isNegativeEmotion } from "./turn-intent.ts";
+import { correctedConcern, isNegativeEmotion, toldTheStory } from "./turn-intent.ts";
 import type { ReadingOfTurn, TurnContext, TurnEmotion } from "./turn-intent";
 import { selectComment } from "./reading-evidence.ts";
 import { emotionStickerFor, type StickerId } from "./sticker-pack.ts";
+import { recommendPicksForTurn, type CompanionPickRef } from "./companion-picks.ts";
 
 type Reply = {
   speaker: Speaker;
@@ -11,6 +12,8 @@ type Reply = {
   quoteRef?: QuoteRef;
   sticker?: StickerId;
   emotion?: TurnEmotion;
+  /** 看山递出的真实知乎帖子，前端渲染成可点击卡片。 */
+  recommendations?: CompanionPickRef[];
   /** 离线公开版的多宠接力：第 1 条立刻落位，其余由前端错峰冒泡。 */
   replies?: Reply[];
 };
@@ -132,78 +135,118 @@ const steps = {
   time: "先在明天的日程里，替自己圈出一小段谁也抢不走的时间，哪怕只有十分钟。",
   other: "先挑一件你心里不抵触、随时喊停也没关系的小动作。今天做到这儿就够了。",
 };
-// 结伙护短三拍接力（离线公开版精品剧本）：站队护短 → 接住具体痛点 → 真招/收口，带宠物间拌嘴。
+// 结伙护短接力（离线公开版精品剧本）：
+// R1 只抛结果没讲经过 → 摇摇护短出气 + 圆咕自然追问经过 + 看山真实知乎荐帖；
+// R2 讲清经过或追问办法 → 摇摇/糯糯撑腰接住 + 圆咕直接拆局给明天能用的实招。
 function dramaRelay(
   room: Room,
   text: string,
   emotion: TurnEmotion,
   wantStep: boolean,
 ): Reply[] | undefined {
-  const recent = room.turns
-    .filter((t) => t.speaker === "user")
-    .slice(-3)
-    .map((t) => t.text)
-    .join(" ");
+  const userTurns = room.turns.filter((t) => t.speaker === "user").slice(-3);
+  const recent = userTurns.map((t) => t.text).join(" ");
   const ctx = `${text} ${recent}`;
+  const story = wantStep || toldTheStory(text) || userTurns.some((t) => toldTheStory(t.text));
+  const picks = recommendPicksForTurn(
+    [...userTurns, { speaker: "user", text }],
+    emotion,
+    room.context.at(-1)?.title,
+  );
   const beat = (speaker: Speaker, line: string): Reply => ({
     speaker,
     text: line,
     emotion,
     sticker: emotionStickerFor(speaker, emotion)?.id,
   });
+  // 看山：有真实帖子才顺口荐帖（卡片随回复挂载）；没有就像靠谱老友暖心收口。
+  const kanshanBeat = (withPosts: string, withoutPosts: string): Reply => ({
+    ...beat("kanshan", picks.length ? withPosts : withoutPosts),
+    ...(picks.length ? { recommendations: picks } : {}),
+  });
   const workplace = /老板|领导|甲方|当众|被骂|挨骂|训了|甩锅|背锅|骂我/.test(ctx);
   if (emotion === "betrayed") {
-    return wantStep
+    return story
       ? [
           beat("shiba", "你才不傻！掏心窝子不是错，错的是那个原样告状的人。"),
           beat("purr_cat", "被信任的人背刺，还要反过来怀疑自己，这委屈我接住了。"),
           beat("owl", "（按住摇摇）坐下。明天起把吐槽分级，下次先小试一句，看她接不接得住再掏心。"),
         ]
       : [
-          beat("shiba", "把你吐槽的话原样告状？这也太塑料了，摇摇替你呲牙！"),
-          beat("purr_cat", "你掏心窝子说的话被转手卖了，那种被背刺的凉，我懂。"),
-          beat("owl", "（按住摇摇）坐下。先别急着对质，往后心里话，换个真正接得住的人说。"),
+          beat("shiba", "被朋友背刺？摇摇先站你这边！掏心窝子不是错，错的是辜负你的人。"),
+          beat("owl", "等等，到底发生什么了？她是怎么背刺你的？讲讲经过，我帮你拆。"),
+          kanshanBeat(
+            "别一个人憋着，我在知乎给你找了几篇相关的帖子推荐，里面有过来人讲被朋友背叛后怎么走出来的，点下面咱一起读。",
+            "别一个人憋着，心里那份凉不用急着整理成道理，我们都在。",
+          ),
         ];
   }
   if (emotion === "heartbreak") {
-    return wantStep
-      ? [
-          beat("shiba", "你一点都不作！想要被认真回应，本来就是应该的。"),
-          beat("purr_cat", "发一大段只换来一个嗯，会怀疑自己是不是太作，这心疼我接住了。"),
-          beat("owl", "明天试试直接说需求：「我发这些是想你多回两句」，看他接不接，比猜爱不爱清楚。"),
-        ]
+    return story
+      ? wantStep
+        ? [
+            beat("shiba", "你一点都不作！想要被认真回应，本来就是应该的。"),
+            beat("purr_cat", "发一大段只换来一个嗯，会怀疑自己是不是太作，这心疼我接住了。"),
+            beat("owl", "明天试试直接说需求：「我发这些是想你多回两句」，看他接不接，比猜爱不爱清楚。"),
+          ]
+        : [
+            beat("shiba", "你一点都不作！想要被认真回应，本来就是应该的。"),
+            beat("purr_cat", "你攒了一大段话递过去，只接到一个嗯，那落差真的扎心。"),
+            beat("owl", "（推眼镜）明天起看行为：他会不会主动找你、记不记得你说的事，比一个嗯准。"),
+          ]
       : [
-          beat("shiba", "发一大段就回个嗯？摇摇先替你不平，这敷衍也太明显了！"),
-          beat("purr_cat", "你攒了一大段话递过去，只接到一个嗯，那落差真的扎心。"),
-          beat("owl", "（推眼镜）先别急着定爱不爱。看行为：他会不会主动找你、记不记得你说的事，比一个嗯准。"),
+          beat("shiba", "感情里受委屈了？摇摇先站你这边，想要被认真回应本来就是应该的！"),
+          beat("owl", "等等，到底发生什么了？是他回消息敷衍，还是为什么事吵起来了？讲讲经过，我帮你拆。"),
+          kanshanBeat(
+            "别一个人憋着，我在知乎给你找了几篇相关的帖子推荐，里面有过来人聊对象变冷淡、消息敷衍怎么办的，点下面咱一起读。",
+            "别一个人憋着，心里堵着的那块不用急着整理成道理，我们都在。",
+          ),
         ];
   }
   if (emotion === "angry" && workplace) {
-    return wantStep
+    return story
       ? [
           beat("shiba", "别一个人扛，摇摇陪你把这事捋直，甩锅甩不到你头上！"),
-          beat("purr_cat", "你刚说被老板当众骂，那口气还没顺，先不用逼自己想通。"),
+          beat("purr_cat", "被老板骂的那口气还没顺吧？不用逼自己马上想通，我陪你缓一缓。"),
           beat("owl", "明天先把那件事的时间线写下来，开会前发群里留痕，下次甩锅就有据可查。"),
         ]
       : [
-          beat("shiba", "当众骂人算什么本事？摇摇先替你炸毛，这锅不该你背！"),
-          beat("purr_cat", "被老板当着那么多人面说，换谁心里都堵得慌，那口气还没顺吧？"),
-          beat("owl", "（按住摇摇）坐下。骂的是他的情绪，不是你的本事，这两样先分开。"),
+          beat("shiba", "被老板骂了？摇摇先替你炸毛！挨骂不等于你差劲，这口气我替你出。"),
+          beat("owl", "等等，到底因为啥骂你？是他临时改需求甩锅，还是当众拿你撒气？讲讲经过，我帮你拆！"),
+          kanshanBeat(
+            "别一个人憋着，我在知乎给你找了几篇相关的帖子推荐，里面有过来人怎么应对领导甩锅的回答，点下面咱一起读。",
+            "别一个人憋着，这口气我们陪你出，想从哪句说起都行。",
+          ),
         ];
   }
   if (emotion === "angry") {
-    return [
-      beat("shiba", "烦就烦，破防就破防，摇摇陪你骂两句，不用憋着！"),
-      beat("purr_cat", "你说好烦，那团火还没散吧？我陪你坐会儿，不用急着整理成道理。"),
-      beat("owl", "（推眼镜）先把烦的那件事写下来，拆成能动的和动不了的，能动的明天先动一小步。"),
-    ];
+    return story
+      ? [
+          beat("shiba", "别一个人硬扛，摇摇陪你把心里那团乱麻捋直。"),
+          beat("purr_cat", "你说好烦，那团火还没散吧？我陪你坐会儿，不用急着整理成道理。"),
+          beat("owl", "（推眼镜）先把烦的那件事写下来，拆成能动的和动不了的，能动的明天先动一小步。"),
+        ]
+      : [
+          beat("shiba", "烦就烦，破防就破防，摇摇陪你骂两句，不用憋着！"),
+          beat("purr_cat", "你说好烦，那团火还没散吧？我陪你坐会儿。"),
+          beat("owl", "等等，到底啥事这么烦？讲讲经过，我帮你拆。"),
+        ];
   }
-  // 通用委屈 / 心情不好 / 焦虑：护短 + 接住 + 看山记本撑腰收口。
-  return [
-    beat("shiba", "谁给你气受了？摇摇先站你这边，这委屈不该你一个人咽。"),
-    beat("purr_cat", "你说心情不好，那心里堵着的那块，不用急着整理成道理，我听着。"),
-    beat("kanshan", "（记本上）今天这页我替你记着：你受委屈了，我们都在。"),
-  ];
+  // 通用委屈 / 心情不好 / 焦虑内耗。
+  return story
+    ? [
+        beat("shiba", "别一个人硬扛，摇摇陪你把心里那团乱麻捋直。"),
+        beat("purr_cat", "心里堵着的那块不用急着整理成道理，那口气还没顺，我陪你缓一缓。"),
+        beat("owl", "明天先挑一件十分钟就能做完的小事动手，把烦心事拆成能动的和动不了的，能动的先动一步。"),
+      ]
+    : [
+        beat("shiba", "谁给你气受了？摇摇先站你这边，这委屈不该你一个人咽。"),
+        beat("owl", "等等，到底发生什么了？是工作上受了委屈，还是心里攒了太多没处说？讲讲经过，我帮你拆。"),
+        kanshanBeat(
+          "别一个人憋着，我在知乎给你找了几篇相关的帖子推荐，里面有过来人讲怎么走出焦虑内耗的，点下面咱一起读。",
+          "别一个人憋着，心里堵着的那块不用急着整理成道理，我们都在。",
+        ),
+      ];
 }
 
 export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Reply {

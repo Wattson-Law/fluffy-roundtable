@@ -12,6 +12,8 @@ export type PetReply = {
   text: string;
   sticker?: string;
   emotion?: import("./turn-intent.ts").TurnEmotion;
+  /** 看山递出的真实知乎帖子（服务端按真实池子挂载），前端渲染可点击卡片。 */
+  recommendations?: import("./companion-picks.ts").CompanionPickRef[];
   /** 结伙护短三拍接力：单请求多宠数组。单条回复时省略，保持旧协议兼容。 */
   replies?: PetReply[];
 };

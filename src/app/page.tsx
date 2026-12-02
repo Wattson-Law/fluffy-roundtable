@@ -107,7 +107,7 @@ export default function Home() {
   }
   const [hot, setHot] = useState<HotItem[]>([]),
     [live, setLive] = useState(false);
-  const { question, answers, answersLoading, openHot, openQuestion, openSample, home } = useArticleView();
+  const { question, answers, answersLoading, openHot, openPick, openQuestion, openSample, home } = useArticleView();
   const [feedTab, setFeedTab] = useState<"hot" | "editors">("hot");
   const [history, setHistory] = useState<ReadingTrailItem[]>([]),
     [journal, setJournal] = useState<JournalEntry[]>([]),
@@ -627,6 +627,14 @@ export default function Home() {
               if (key) setDrafts((d) => ({ ...d, [key]: v }));
             }}
             onClose={close}
+            onOpenPick={(id) => {
+              if (!openPick(id)) return;
+              setQuoted(null);
+              cancelRoomRequests();
+              setOverlay(null);
+              setError(null);
+              requestAnimationFrame(() => document.querySelector<HTMLElement>(".reader-article h1")?.focus({ preventScroll: true }));
+            }}
             onFoldStart={() => {
               setFolding(true);
               cancelRoomRequests();

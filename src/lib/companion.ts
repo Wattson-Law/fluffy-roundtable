@@ -63,6 +63,8 @@ export type Turn = {
   publicUrl?: string;
   sticker?: import("./sticker-pack").StickerId;
   emotion?: import("./turn-intent").TurnEmotion;
+  /** 看山递出的真实知乎帖子，原封不动透传给前端渲染可点击卡片。 */
+  recommendations?: import("./companion-picks.ts").CompanionPickRef[];
   disposedTo?: import("./stage-reactions").WorryPet;
 };
 export type Room = {
@@ -149,6 +151,7 @@ function append(
   via?: Turn["via"],
   sticker?: Turn["sticker"],
   emotion?: Turn["emotion"],
+  recommendations?: Turn["recommendations"],
 ): Room {
   const id =
     globalThis.crypto?.randomUUID?.() ??
@@ -168,6 +171,7 @@ function append(
         ...(via ? { via } : {}),
         ...(sticker ? { sticker } : {}),
         ...(emotion ? { emotion } : {}),
+        ...(recommendations?.length ? { recommendations } : {}),
       },
     ].slice(-MAX_TURNS),
   };
@@ -256,7 +260,7 @@ const themes = [
   },
 ];
 const ordinaryNote = "上次聊到一半的小屋还亮着灯。想接着说说，我都在听；想继续安静看书也很好。";
-type SpeechReply = Pick<Turn, "text" | "quoteRef" | "sticker" | "emotion"> & {
+type SpeechReply = Pick<Turn, "text" | "quoteRef" | "sticker" | "emotion" | "recommendations"> & {
   speaker: Speaker;
   replies?: SpeechReply[];
 };
@@ -401,6 +405,7 @@ export function startSpeech(
           "local",
           fallback.sticker,
           fallback.emotion,
+          fallback.recommendations,
         );
   });
   const user = book.threads
@@ -433,7 +438,7 @@ export function appendRelayReply(
   return changeRoom(b, key, (t) =>
     t.turns.at(-1)?.speaker === "user"
       ? t
-      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion),
+      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion, reply.recommendations),
   );
 }
 export function settleSpeech(
@@ -447,7 +452,7 @@ export function settleSpeech(
   return changeRoom(b, key, (t) =>
     t.turns.at(-1)?.id !== anchor
       ? t
-      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion),
+      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion, reply.recommendations),
   );
 }
 export function acceptChoice(

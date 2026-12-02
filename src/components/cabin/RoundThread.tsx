@@ -33,10 +33,12 @@ export function RoundThread({
   onHandOff,
   onReplay,
   onAddress,
+  onOpenPick,
 }: {
   turns: Turn[];
   vibe: VibeMode;
   alive: boolean;
+  onOpenPick?: (pickId: string) => void;
   onAddress: (pet: Speaker) => void;
   onReplay: (pet: Speaker) => void;
   onHandOff?: (id: string, pet: WorryPet, from: HTMLElement) => void;
@@ -135,6 +137,21 @@ export function RoundThread({
                   >
                     {stickerCaption[sticker.mood] ?? `♪ ${sticker.label}`}
                   </button>
+                </div>
+              )}
+              {who !== "user" && !!t.recommendations?.length && (
+                <div className="pick-rec-stack">
+                  {t.recommendations.map((pick) => (
+                    <button key={pick.id} type="button" className="pick-rec-card" data-pick-id={pick.id}
+                      disabled={!onOpenPick} onClick={() => onOpenPick?.(pick.id)}>
+                      <span className="pick-rec-badge">知乎相关帖子</span>
+                      <strong className="pick-rec-title">{pick.title}</strong>
+                      <span className="pick-rec-meta">
+                        <span>{pick.answerCount} 个高赞回答{pick.totalVotes ? ` · ${pick.totalVotes} 赞同` : ""}</span>
+                        <span className="pick-rec-cta">去读这篇 →</span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
               )}
               {url && (

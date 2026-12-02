@@ -1230,3 +1230,31 @@
   }
   .cabin-paper[data-chat-first="true"] .chat-compose { margin-top: 0; }
 }
+
+/* A pick is part of the speaker’s turn, not another chat bubble. */
+.pick-rec-stack {
+  grid-column: 1 / -1; display: grid; gap: 5px; margin-top: 5px;
+  width: 24rem; min-width: 0; max-width: 100%;
+}
+.pick-rec-card {
+  display: grid; gap: 3px; min-width: 0; padding: 8px 12px; text-align: left;
+  background: #fffdf8; color: #243d34; border: 1px solid #c8d2c2; border-radius: 11px;
+  transition: border-color .16s, box-shadow .16s;
+}
+.pick-rec-badge {
+  justify-self: start; border-radius: 4px; padding: 0 5px; background: #edf1e8;
+  color: #4c6049; font-size: 10px; line-height: 16px; letter-spacing: .06em;
+}
+.pick-rec-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; font-size: 14px; line-height: 1.35;
+}
+.pick-rec-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; color: #59685e; font-size: 11px; }
+.pick-rec-cta { margin-left: auto; color: #365b49; font-weight: 650; white-space: nowrap; }
+.pick-rec-card:focus-visible { outline: 2px solid #4e785d; outline-offset: 2px; }
+@media (hover: hover) {
+  .pick-rec-card:hover { border-color: #8ba188; box-shadow: 0 2px 5px #31493916; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pick-rec-card:hover { transform: translateY(-1px); }
+}

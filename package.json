@@ -16,7 +16,8 @@
     "stress:pets": "node scripts/stress_pet_route.mjs",
     "observe:pets": "node scripts/observe-pets.mjs",
     "dev:reading": "node scripts/start-reading.mjs",
-    "sync:zhihu-hot": "node scripts/sync-zhihu-hot.mjs"
+    "sync:zhihu-hot": "node scripts/sync-zhihu-hot.mjs",
+    "sync:zhihu-picks": "node scripts/sync-zhihu-picks.mjs"
   },
   "dependencies": {
     "framer-motion": "11.18.2",

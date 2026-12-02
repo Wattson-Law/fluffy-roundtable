@@ -59,6 +59,8 @@ export async function POST(req: Request) {
       text: reply.text,
       ...(reply.sticker ? { sticker: reply.sticker } : {}),
       ...(reply.emotion ? { emotion: reply.emotion } : {}),
+      // 看山的真实知乎荐帖随首条透传；replies 数组里每条各自携带，旧客户端只读 reply 也不破坏。
+      ...(reply.recommendations ? { recommendations: reply.recommendations } : {}),
     };
     return json({ source: "model", model: c.model, reply: first, replies: reply.replies ?? [first] });
   } catch (e) {

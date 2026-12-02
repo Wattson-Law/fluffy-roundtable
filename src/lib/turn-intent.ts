@@ -33,6 +33,13 @@ const negativeEmotions: ReadonlySet<TurnEmotion> = new Set([
   "anxious",
 ]);
 export const isNegativeEmotion = (e?: TurnEmotion): boolean => !!e && negativeEmotions.has(e);
+// 经过线索：起因、具体动作或他人行为的细节。命中即视为「已经讲了经过」。
+const storyCues =
+  /因为|由于|原因|经过|过程|当众|当着|甩锅|背锅|改需求|原样|告状|打小报告|背后|回个嗯|回个哦|只回|发一大段|敷衍|冷淡|不回消息|他自己|她自己|老板自己|领导自己|先是|然后|结果他|结果她|事情是|开会时|项目里|同事把|朋友把|对象把/;
+/** 读者是否已讲具体经过（长句叙述或带起因/细节线索）；false 即「只抛了委屈结果」。 */
+export function toldTheStory(text: string): boolean {
+  return storyCues.test(text) || text.replace(/[\p{P}\p{Z}\s]/gu, "").length >= 30;
+}
 // 先认最具体的爆点，再认泛情绪；日常高频词优先，避免把普通倾诉误判成爆点。
 const betrayedCue =
   /背刺|背叛|出卖|告状|打小报告|背后说|原样告诉|塑料(?:姐妹|闺蜜|朋友|友情)|坑了我|被.{0,4}坑/;

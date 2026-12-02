@@ -1,10 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as cabin from "../src/lib/companion.ts";
 import { readTurn, detectEmotion, isNegativeEmotion } from "../src/lib/turn-intent.ts";
 import { planPetTurn } from "../src/lib/pet-turn-plan.ts";
 import { requestPetReply } from "../src/lib/pet-model.ts";
 import { petMessages } from "../src/lib/pet-personas.ts";
+import {
+  allCompanionPickTopics,
+  findCompanionPickTopic,
+  recommendPicksForTurn,
+} from "../src/lib/companion-picks.ts";
 import {
   STICKERS,
   isValidSticker,
@@ -153,15 +159,27 @@ test("非负面轮保持原协议：max_tokens 400、单条 reply、提示词精
   assert.ok(prompt.length < 2600);
 });
 
-test("负面轮系统提示词内置黑名单禁令、三拍接力与 few-shot 群聊示例", () => {
+test("负面轮系统提示词：四层正向拟人结构 + 自然追问 + 真实荐帖 few-shot，告别禁止清单", () => {
   const prompt = petMessages(reader("今天心情不好，被老板骂了"))[0].content;
+  // Layer 1 圆桌世界观 / Layer 2 四张正向灵魂卡 / Layer 3 场景小纸条 / few-shot 群聊示例
+  assert.match(prompt, /圆桌/);
+  for (const name of ["摇摇", "糯糯", "圆咕", "看山"]) assert.match(prompt, new RegExp(name));
+  assert.match(prompt, /追问/);
+  assert.match(prompt, /知乎/);
   assert.match(prompt, /replies/);
-  assert.match(prompt, /喝口热的|早点躺下|先不急着讲道理/);
-  assert.match(prompt, /接力|三拍/);
   assert.match(prompt, /老板/);
   assert.match(prompt, /当众/);
-  assert.match(prompt, /拌嘴|搭腔/);
+  assert.match(prompt, /搭腔/);
   assert.match(prompt, /140/);
+  // 旧黑名单禁令与文艺腔怪话全部清除
+  assert.doesNotMatch(prompt, /黑名单|严禁|喝口热的|早点躺下|先不急着讲道理|你的感受很正常|换位思考|你觉得呢/);
+  assert.doesNotMatch(prompt, /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法|记在茶边|不催你往下说/);
+});
+
+test("pet-personas 源文件精简清爽：不再残留旧茶腔与禁止清单补丁", () => {
+  const src = readFileSync(new URL("../src/lib/pet-personas.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法/);
+  assert.doesNotMatch(src, /黑名单|严禁/);
 });
 
 test("情绪贴纸档位新增但不破坏 24 枚正典目录，映射严格情绪绑定", () => {
@@ -182,4 +200,212 @@ test("情绪贴纸档位新增但不破坏 24 枚正典目录，映射严格情�
       assert.ok(s, `${who}/${e} should have a sticker`);
       assert.ok(!s.id.endsWith("_cheer"));
     }
+});
+
+// ---------------------------------------------------------------------------
+// 看山真实知乎荐帖：companion-picks 匹配模块 + 四层提示词 Layer 4 物理缺省注入
+// ---------------------------------------------------------------------------
+
+const userTurn = (text) => ({ speaker: "user", text });
+
+test("真实推荐池：8 篇高赞多回答话题，findCompanionPickTopic 按 id 取出完整可阅读话题", () => {
+  const topics = allCompanionPickTopics();
+  assert.equal(topics.length, 8);
+  const ids = topics.map((t) => t.id);
+  for (const id of [
+    "pick-boss-1", "pick-boss-2", "pick-betray-1", "pick-betray-2",
+    "pick-partner-1", "pick-partner-2", "pick-anxious-1", "pick-anxious-2",
+  ]) assert.ok(ids.includes(id), id);
+  for (const t of topics) {
+    assert.ok(t.answers.length >= 2, t.id);
+    const full = findCompanionPickTopic(t.id);
+    assert.equal(full?.title, t.title);
+    assert.ok(
+      full.answers.every(
+        (a) => a.contentText.length >= 80 && a.url.startsWith("https://www.zhihu.com/question/"),
+      ),
+      t.id,
+    );
+  }
+  assert.equal(findCompanionPickTopic("made-up-id"), undefined);
+});
+
+test("recommendPicksForTurn：四大场景精准匹配 1～2 篇真实帖子，闲聊物理缺省返回空", () => {
+  const boss = recommendPicksForTurn([userTurn("今天心情不好，被老板骂了")], "angry");
+  assert.ok(boss.length >= 1 && boss.length <= 2);
+  assert.deepEqual(boss.map((r) => r.id).sort(), ["pick-boss-1", "pick-boss-2"]);
+  for (const r of boss) {
+    assert.ok(r.title && r.summary);
+    assert.ok(r.answerCount >= 2);
+    assert.ok(r.totalVotes > 0);
+    assert.ok(r.url.startsWith("https://www.zhihu.com/question/"));
+  }
+  const betray = recommendPicksForTurn([userTurn("我被朋友背刺了，心里特别难受")], "betrayed");
+  assert.ok(betray.length >= 1 && betray.every((r) => r.id.startsWith("pick-betray-")));
+  const partner = recommendPicksForTurn([userTurn("和对象吵架了，心里堵得慌")], "heartbreak");
+  assert.ok(partner.length >= 1 && partner.every((r) => r.id.startsWith("pick-partner-")));
+  const anxious = recommendPicksForTurn([userTurn("最近天天焦虑内耗，睡也睡不好")], "anxious");
+  assert.ok(anxious.length >= 1 && anxious.every((r) => r.id.startsWith("pick-anxious-")));
+  // 追问轮没有关键词：情绪 + 最近上下文仍命中同主题。
+  const follow = recommendPicksForTurn(
+    [userTurn("今天心情不好，被老板骂了"), { speaker: "shiba", text: "摇摇站你这边！" }, userTurn("有什么办法吗")],
+    "angry",
+  );
+  assert.deepEqual(follow.map((r) => r.id).sort(), ["pick-boss-1", "pick-boss-2"]);
+  // 纯日常闲聊、无关键词泛情绪：物理缺省，不硬推。
+  assert.deepEqual(recommendPicksForTurn([userTurn("今天窗外的云很好看。")], "neutral"), []);
+  assert.deepEqual(recommendPicksForTurn([userTurn("好烦，破防了")], "angry"), []);
+  // 排除当前正在读的同一篇文章。
+  const readingTitle = findCompanionPickTopic("pick-boss-1").title;
+  const excluded = recommendPicksForTurn([userTurn("今天心情不好，被老板骂了")], "angry", readingTitle);
+  assert.ok(excluded.length >= 1 && excluded.every((r) => r.id !== "pick-boss-1"));
+});
+
+test("今日热榜关键词补充：聊到热榜话题时看山也能递出真实帖子", () => {
+  const hot = recommendPicksForTurn([userTurn("黄渤最近是不是没戏拍了？")], "neutral");
+  assert.equal(hot.length, 1);
+  const topic = findCompanionPickTopic(hot[0].id);
+  assert.ok(topic && topic.title.includes("黄渤"));
+});
+
+test("Layer 4 物理缺省：匹配到才注入「看山刚在知乎翻到的相关帖子」，否则省略字段", () => {
+  const drama = JSON.parse(petMessages(reader("今天心情不好，被老板骂了"))[1].content);
+  const field = drama["看山刚在知乎翻到的相关帖子"];
+  assert.ok(Array.isArray(field) && field.length >= 1);
+  for (const ref of field) assert.ok(findCompanionPickTopic(ref.id), ref.id);
+  const casual = JSON.parse(petMessages(reader("今天窗外的云很好看。"))[1].content);
+  assert.ok(!("看山刚在知乎翻到的相关帖子" in casual));
+  // 证据核查轮保持纯净契约，不注入荐帖。
+  const fact = {
+    mode: "reader",
+    turns: [{ speaker: "user", text: "猫头鹰，作者写了什么？" }],
+    reading: { title: "门外", excerpt: "门外传来一声汪！" },
+  };
+  const factMsg = JSON.parse(petMessages(fact)[1].content);
+  assert.ok(!("看山刚在知乎翻到的相关帖子" in factMsg));
+});
+
+test("R1 只抛结果：摇摇护短 → 圆咕自然追问经过 → 看山真实知乎荐帖（recommendations 可点开真实话题）", () => {
+  const b = cabin.say(newBook(), key, "今天心情不好，被老板骂了", at + 1);
+  const line = pets(b);
+  assert.equal(line[0].speaker, "shiba");
+  const owl = line.find((t) => t.speaker === "owl");
+  const kanshan = line.find((t) => t.speaker === "kanshan");
+  assert.ok(owl && kanshan);
+  assert.ok(line.indexOf(owl) < line.indexOf(kanshan));
+  assert.match(owl.text, /[？?]/);
+  assert.match(owl.text, /经过|原因|怎么回事|因为啥|发生什么/);
+  assert.doesNotMatch(owl.text, /原因还没讲|先不急着替对方开脱/);
+  assert.match(kanshan.text, /知乎/);
+  assert.match(kanshan.text, /推荐|帖子/);
+  assert.doesNotMatch(kanshan.text, /记在茶边|不催你往下说/);
+  assert.ok(Array.isArray(kanshan.recommendations) && kanshan.recommendations.length >= 1);
+  for (const ref of kanshan.recommendations) {
+    const topic = findCompanionPickTopic(ref.id);
+    assert.ok(topic, ref.id);
+    assert.ok(topic.answers.length >= 2);
+    assert.equal(ref.title, topic.title);
+    assert.equal(ref.answerCount, topic.answers.length);
+  }
+});
+
+test("R2 追问办法：圆咕直接给明天能用的实招，不再重复问发生了什么", () => {
+  const first = cabin.say(newBook(), key, "今天心情不好，被老板骂了", at + 1);
+  const b = cabin.say(first, key, "有什么办法吗", at + 2);
+  const owl = pets(b).slice(-3).find((t) => t.speaker === "owl");
+  assert.ok(owl);
+  assert.match(owl.text, /明天|先|写|发|留痕/);
+  assert.doesNotMatch(owl.text, /发生什么|因为啥|讲讲经过/);
+});
+
+test("R2 讲清经过：他自己改需求还当众甩锅 → 圆咕给群里留痕真招", () => {
+  const first = cabin.say(newBook(), key, "今天心情不好，被老板骂了", at + 1);
+  const b = cabin.say(first, key, "他自己改需求还当众甩锅，有什么办法吗", at + 2);
+  const line = pets(b).slice(-3);
+  const owl = line.find((t) => t.speaker === "owl");
+  assert.ok(owl);
+  assert.match(owl.text, /留痕|群里|写/);
+  assert.doesNotMatch(owl.text, /发生什么|因为啥/);
+  assert.ok(line.some((t) => t.speaker === "purr_cat"));
+});
+
+for (const [label, text, theme, prefix] of [
+  ["背刺", "我被朋友背刺了，心里特别难受", "betrayed", "pick-betray-"],
+  ["对象敷衍", "和对象吵架了，心里堵得慌", "heartbreak", "pick-partner-"],
+  ["焦虑内耗", "最近天天焦虑内耗，睡也睡不好", "anxious", "pick-anxious-"],
+]) {
+  test(`R1/R2 ${label}：圆咕自然追问 → 看山真实荐帖；追问办法后圆咕直接拆局`, () => {
+    const b = cabin.say(newBook(), key, text, at + 1);
+    assert.equal(b.threads[0].conversation.emotion, theme);
+    const line = pets(b);
+    const owl = line.find((t) => t.speaker === "owl");
+    const kanshan = line.find((t) => t.speaker === "kanshan");
+    assert.ok(owl && kanshan, `${label} R1 relay`);
+    assert.match(owl.text, /[？?]/);
+    assert.match(owl.text, /经过|发生什么|怎么/);
+    assert.match(kanshan.text, /知乎/);
+    assert.match(kanshan.text, /推荐|帖子/);
+    assert.ok(kanshan.recommendations?.length >= 1, `${label} recommendations`);
+    assert.ok(kanshan.recommendations.every((r) => r.id.startsWith(prefix)));
+    const b2 = cabin.say(b, key, "有什么办法吗", at + 2);
+    const owl2 = pets(b2).slice(-3).find((t) => t.speaker === "owl");
+    assert.ok(owl2, `${label} R2 owl`);
+    assert.match(owl2.text, /明天|先|可以|试着|写|发|挑|问|看/);
+    assert.doesNotMatch(owl2.text, /发生什么|讲讲经过/);
+  });
+}
+
+test("在线：服务端自动把真实 picks 挂到看山 reply，referencedPostIds 只信真实池子", async () => {
+  const p = reader("今天心情不好，被老板骂了");
+  const base = [
+    { speaker: "shiba", text: "被老板骂了？摇摇先替你炸毛！", sticker: "yaoyao_fierce" },
+    { speaker: "owl", text: "到底因为啥骂你？讲讲经过，我帮你拆！", sticker: "yuangu_smirk" },
+    { speaker: "kanshan", text: "我在知乎给你找了几篇相关的帖子推荐，点下面咱一起读。", sticker: "kanshan_note" },
+  ];
+  const r = await ask(p, { replies: base });
+  const k = r.replies.find((x) => x.speaker === "kanshan");
+  assert.ok(k.recommendations?.length >= 1);
+  assert.ok(k.recommendations.every((ref) => findCompanionPickTopic(ref.id)));
+  // reply 与 replies[0] 完全兼容，非看山条目不挂载。
+  assert.equal(r.speaker, "shiba");
+  assert.equal(r.text, r.replies[0].text);
+  assert.ok(!r.replies[0].recommendations);
+  // 模型给出真实池子里的 id → 按它过滤。
+  const filtered = await ask(p, { replies: base, referencedPostIds: ["pick-boss-2"] });
+  assert.deepEqual(
+    filtered.replies.find((x) => x.speaker === "kanshan").recommendations.map((x) => x.id),
+    ["pick-boss-2"],
+  );
+  // 模型自编 id/URL → 绝不信任，回落到服务端真实匹配。
+  const forged = await ask(p, { replies: base, referencedPostIds: ["pick-boss-999", "https://evil.example"] });
+  const forgedK = forged.replies.find((x) => x.speaker === "kanshan");
+  assert.ok(forgedK.recommendations.length >= 1);
+  assert.ok(forgedK.recommendations.every((ref) => findCompanionPickTopic(ref.id)));
+  // 单条看山回复也挂载。
+  const single = await ask(p, { replies: [base[2]] });
+  assert.equal(single.speaker, "kanshan");
+  assert.ok(single.recommendations?.length >= 1);
+  // 没有看山 → 不挂载。
+  const noK = await ask(p, { replies: base.slice(0, 2) });
+  assert.ok(noK.replies.every((x) => !x.recommendations));
+  // 日常闲聊单轮 → 不挂载。
+  const casual = await ask(reader("今天窗外的云很好看。"), { speaker: "kanshan", text: "云是挺好看的。" });
+  assert.ok(!casual.recommendations);
+});
+
+test("recommendations 原封不动写入 Turn：settleSpeech / appendRelayReply 透传", () => {
+  const ref = recommendPicksForTurn([userTurn("今天心情不好，被老板骂了")], "angry")[0];
+  const start = cabin.startSpeech(newBook(), key, "今天心情不好，被老板骂了", at + 1, true);
+  const settled = cabin.settleSpeech(
+    start.book, key, start.anchor,
+    { speaker: "kanshan", text: "我在知乎给你找了几篇帖子推荐。", recommendations: [ref] },
+    at + 2, "model",
+  );
+  assert.deepEqual(last(settled).recommendations, [ref]);
+  const relayed = cabin.appendRelayReply(
+    settled, key,
+    { speaker: "kanshan", text: "点下面咱一起读。", recommendations: [ref] },
+    at + 3, "model",
+  );
+  assert.deepEqual(last(relayed).recommendations, [ref]);
 });

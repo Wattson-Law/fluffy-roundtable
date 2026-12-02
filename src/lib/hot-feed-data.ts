@@ -1,4 +1,5 @@
-﻿import snapshot from "../data/live-hot-snapshot.json";
+﻿import { allCompanionPickTopics } from "./companion-picks";
+import snapshot from "../data/live-hot-snapshot.json";
 import { answersFor as editorialAnswers, hotQuestions as editorialTopics, readingItems as editorialItems, searchReading as searchEditorial, makeReadingRound } from "./reading-samples";
 import type { HotItem, ReadingTrailItem, ZhihuItem } from "@/types";
 
@@ -20,7 +21,7 @@ export function searchReading(term: string): ZhihuItem[] {
 export function catalogRound(context: ReadingTrailItem[]) {
   const target = context.at(-1);
   if (!target) return;
-  const topic = topics.find(t => t.answers.some(a => a.url === target.url));
+  const topic = [...topics, ...allCompanionPickTopics()].find(t => t.answers.some(a => a.url === target.url));
   const own = topic?.answers.find(a => a.url === target.url), other = topic?.answers.find(a => a.url !== target.url);
   if (!topic || !own || !other) return;
   const quote = own.contentText.split(/(?<=[。！？])|\n/u)[0].slice(0,120);

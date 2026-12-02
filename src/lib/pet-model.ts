@@ -2,9 +2,10 @@ import type { Speaker } from "@/types";
 import { isPet, type PetPacket, type PetReply } from "./pet-dialogue.ts";
 import { sentenceChoices } from "./bookmarks.ts";
 import { petMessages } from "./pet-personas.ts";
-import { planPetTurn, addsToTable, prescribesTask } from "./pet-turn-plan.ts";
+import { planPetTurn, materialForTurn, addsToTable, prescribesTask } from "./pet-turn-plan.ts";
 import { emotionStickerFor, isValidSticker, type StickerId } from "./sticker-pack.ts";
 import type { TurnEmotion } from "./turn-intent.ts";
+import { recommendPicksForTurn, type CompanionPickRef } from "./companion-picks.ts";
 
 const EMOTIONS: ReadonlySet<string> = new Set([
   "angry",
@@ -39,6 +40,22 @@ function cleanDramaItem(
   return { speaker, text, emotion, ...(sticker ? { sticker } : {}) };
 }
 
+// 看山荐帖挂载：只信真实池子里的帖子。模型给了 referencedPostIds 就按真实 ID 过滤；
+// 全是自编 ID/URL 时回落到服务端本轮的真实匹配，绝不把模型自编内容递给读者。
+function attachPicks(
+  replies: PetReply[],
+  picks: CompanionPickRef[],
+  referenced: unknown,
+): PetReply[] {
+  if (!picks.length || !replies.some((r) => r.speaker === "kanshan")) return replies;
+  const ids = Array.isArray(referenced)
+    ? referenced.filter((x): x is string => typeof x === "string")
+    : [];
+  const filtered = ids.length ? picks.filter((p) => ids.includes(p.id)) : [];
+  const chosen = filtered.length ? filtered : picks;
+  return replies.map((r) => (r.speaker === "kanshan" ? { ...r, recommendations: chosen } : r));
+}
+
 // Strip only a separate, trailing animal sound from ordinary chat, never a quoted source.
 const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
   shiba: /(^|[。.!！?？…])\s*汪+[。.!！?？…~～]*$/u,
@@ -62,6 +79,11 @@ export async function requestPetReply(
   const { fact, assigned, excluded, floor, drama } = plan;
   if (p.mode === "handoff" && floor === "reader") return null;
   if (fact && !p.reading) throw new Error("no_reading");
+  // 本轮真实知乎帖子匹配（物理缺省：匹配不到就是空数组，证据核查轮保持纯净）。
+  // 与 petMessages 的 Layer 4 注入使用同一份精简上下文，保证递进提示词与挂载完全一致。
+  const picks = fact
+    ? []
+    : recommendPicksForTurn(materialForTurn(p, plan).turns, plan.emotion, p.reading?.title);
   const timeout = AbortSignal.timeout(22_000);
   try {
     const endpoint = config.provider ? hostedEndpoints[config.provider] : PET_ENDPOINT;
@@ -115,17 +137,19 @@ export async function requestPetReply(
         cleaned.push(r);
         if (cleaned.length >= 3) break;
       }
-      if (cleaned.length >= 2) {
-        const first = cleaned[0];
+      const withPicks = attachPicks(cleaned, picks, obj?.referencedPostIds);
+      if (withPicks.length >= 2) {
+        const first = withPicks[0];
         return {
           speaker: first.speaker,
           text: first.text,
           ...(first.sticker ? { sticker: first.sticker } : {}),
           emotion: first.emotion,
-          replies: cleaned,
+          ...(first.recommendations ? { recommendations: first.recommendations } : {}),
+          replies: withPicks,
         };
       }
-      if (cleaned.length === 1) return cleaned[0];
+      if (withPicks.length === 1) return withPicks[0];
       throw new Error("invalid_reply");
     }
     const speaker: unknown = obj?.speaker;
@@ -178,7 +202,8 @@ export async function requestPetReply(
     if (p.mode === "reader" && floor === "support" && prescribesTask(text))
       throw new Error("off_intent");
     const sticker = isValidSticker(obj.sticker) ? obj.sticker : undefined;
-    return { speaker: obj.speaker, text, ...(sticker ? { sticker } : {}) };
+    const single: PetReply = { speaker: obj.speaker, text, ...(sticker ? { sticker } : {}) };
+    return attachPicks([single], picks, obj?.referencedPostIds)[0];
   } catch (e) {
     if (signal.aborted) throw new Error("cancelled");
     if (timeout.aborted || (e as Error)?.name === "TimeoutError") throw new Error("timeout");
