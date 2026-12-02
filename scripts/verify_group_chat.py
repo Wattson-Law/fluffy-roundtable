@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from playwright.async_api import async_playwright, expect
 
-NAMES = {"purr_cat": "呼噜猫", "owl": "考据猫头鹰", "shiba": "护短柴犬", "kanshan": "刘看山"}
+NAMES = {"purr_cat": "糯糯", "owl": "圆咕", "shiba": "摇摇", "kanshan": "看山"}
 
 
 async def exercise(browser, base, narrow, shots):
@@ -76,12 +76,12 @@ async def exercise(browser, base, narrow, shots):
         await expect(
             stage.locator('.bench-seat[data-active="false"] .seat-voice').first
         ).to_have_css("opacity", "0")
-        await expect(room.get_by_text("点头像递话", exact=True)).to_be_visible()
+        await expect(room.get_by_text("点谁，谁接话", exact=True)).to_be_visible()
         mine = await rows.nth(2).locator(".message-face").bounding_box()
         theirs = await rows.nth(3).locator(".message-face").bounding_box()
         assert mine["x"] - theirs["x"] > 200
         assert (
-            len(set(await seats.locator(".pose-rest").evaluate_all("imgs => imgs.map(i=>i.src)")))
+            len(set(await seats.locator(".gaze-strip").evaluate_all("imgs => imgs.map(i=>i.src)")))
             == 4
         )
         assert await rows.evaluate_all("els => els.map(e=>e.dataset.speaker)") == [
@@ -101,9 +101,9 @@ async def exercise(browser, base, narrow, shots):
             await expect(row.locator("strong")).to_have_text(NAMES[who])
             face = row.locator(".message-face img")
             await face.evaluate("img=>img.decode()")
-            assert await face.get_attribute("src") == await seats.locator(
-                f'xpath=self::*[@data-speaker="{who}"]'
-            ).locator(".pose-rest").get_attribute("src")
+            assert await face.evaluate('img => img.naturalWidth > 0')
+            owner = {'purr_cat':'nuonuo','shiba':'yaoyao'}[who]
+            assert (await stage.locator(f'[data-speaker="{who}"] .gaze-strip').get_attribute('src')).endswith(f'seat-{owner}-gaze.webp')
             await expect(row).to_have_attribute("data-via", "model")
         await expect(stage).not_to_contain_text(dog)
         await expect(room.get_by_text(dog, exact=True)).to_have_count(1)
@@ -117,14 +117,12 @@ async def exercise(browser, base, narrow, shots):
         )
         assert (await field.bounding_box())["y"] < (700 if narrow else 880)
         assert await p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-        pose = seats.first.locator(".pose-talk")
+        assert await seats.evaluate_all('els => els.map(e => e.dataset.look)') == ['right','right','right','center']
+        await expect(seats.first.locator('.gaze-strip')).to_have_css('transition-property', 'none')
         if narrow:
-            assert await pose.evaluate("el=>getComputedStyle(el).transitionProperty") == "none"
+            await expect(stage).to_have_css('transition-property', 'none')
         else:
-            assert (
-                await pose.evaluate("el=>parseFloat(getComputedStyle(el).transitionDuration)")
-                >= 0.6
-            )
+            await expect(stage).to_have_css('transition-duration', '0.56s')
         if shots:
             shots.mkdir(parents=True, exist_ok=True)
             await p.evaluate("document.fonts.ready")
@@ -132,20 +130,21 @@ async def exercise(browser, base, narrow, shots):
                 path=shots / ("group-phone.png" if narrow else "group-desktop.png"),
                 animations="disabled",
             )
-        # An avatar can address a partner, but cannot replace the draft, post it or change the stage.
+        # An avatar can address a partner, while preserving the draft; temporary focus then returns to the speaker.
         await field.fill("我想到一件事。")
-        await rows.nth(1).get_by_role("button", name="和呼噜猫说句话").click()
-        await expect(field).to_have_value("呼噜猫，我想到一件事。")
+        await rows.nth(1).get_by_role("button", name="和糯糯说句话").click()
+        await expect(field).to_have_value("糯糯，我想到一件事。")
         await expect(field).to_be_focused()
-        name_seat = stage.get_by_role("button", name="和刘看山说句话")
+        name_seat = stage.get_by_role("button", name="和看山说句话")
         await name_seat.focus()
         await name_seat.press("Enter")
-        await expect(field).to_have_value("刘看山，我想到一件事。")
+        await expect(field).to_have_value("看山，我想到一件事。")
+        await expect(active).to_have_attribute("data-speaker", "kanshan")
         await expect(active).to_have_attribute("data-speaker", "shiba")
         await expect(rows).to_have_count(4)
         assert len(sent) == 2
         await field.fill("字" * 400)
-        await stage.get_by_role("button", name="和刘看山说句话").click()
+        await stage.get_by_role("button", name="和看山说句话").click()
         await expect(field).to_have_value("字" * 400)
         await expect(room.get_by_text("草稿已满，原话已保留。", exact=True)).to_be_visible()
         for i in range(4):

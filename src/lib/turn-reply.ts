@@ -1,10 +1,19 @@
 import type { Speaker, QuoteRef } from "@/types";
 import type { Room } from "./companion";
-import { correctedConcern } from "./turn-intent.ts";
-import type { ReadingOfTurn, TurnContext } from "./turn-intent";
+import { correctedConcern, isNegativeEmotion } from "./turn-intent.ts";
+import type { ReadingOfTurn, TurnContext, TurnEmotion } from "./turn-intent";
 import { selectComment } from "./reading-evidence.ts";
+import { emotionStickerFor, type StickerId } from "./sticker-pack.ts";
 
-type Reply = { speaker: Speaker; text: string; quoteRef?: QuoteRef };
+type Reply = {
+  speaker: Speaker;
+  text: string;
+  quoteRef?: QuoteRef;
+  sticker?: StickerId;
+  emotion?: TurnEmotion;
+  /** 离线公开版的多宠接力：第 1 条立刻落位，其余由前端错峰冒泡。 */
+  replies?: Reply[];
+};
 const byNeed: Record<TurnContext["need"], Speaker> = {
   article: "owl",
   comments: "shiba",
@@ -123,10 +132,94 @@ const steps = {
   time: "先在明天的日程里，替自己圈出一小段谁也抢不走的时间，哪怕只有十分钟。",
   other: "先挑一件你心里不抵触、随时喊停也没关系的小动作。今天做到这儿就够了。",
 };
+// 结伙护短三拍接力（离线公开版精品剧本）：站队护短 → 接住具体痛点 → 真招/收口，带宠物间拌嘴。
+function dramaRelay(
+  room: Room,
+  text: string,
+  emotion: TurnEmotion,
+  wantStep: boolean,
+): Reply[] | undefined {
+  const recent = room.turns
+    .filter((t) => t.speaker === "user")
+    .slice(-3)
+    .map((t) => t.text)
+    .join(" ");
+  const ctx = `${text} ${recent}`;
+  const beat = (speaker: Speaker, line: string): Reply => ({
+    speaker,
+    text: line,
+    emotion,
+    sticker: emotionStickerFor(speaker, emotion)?.id,
+  });
+  const workplace = /老板|领导|甲方|当众|被骂|挨骂|训了|甩锅|背锅|骂我/.test(ctx);
+  if (emotion === "betrayed") {
+    return wantStep
+      ? [
+          beat("shiba", "你才不傻！掏心窝子不是错，错的是那个原样告状的人。"),
+          beat("purr_cat", "被信任的人背刺，还要反过来怀疑自己，这委屈我接住了。"),
+          beat("owl", "（按住摇摇）坐下。明天起把吐槽分级，下次先小试一句，看她接不接得住再掏心。"),
+        ]
+      : [
+          beat("shiba", "把你吐槽的话原样告状？这也太塑料了，摇摇替你呲牙！"),
+          beat("purr_cat", "你掏心窝子说的话被转手卖了，那种被背刺的凉，我懂。"),
+          beat("owl", "（按住摇摇）坐下。先别急着对质，往后心里话，换个真正接得住的人说。"),
+        ];
+  }
+  if (emotion === "heartbreak") {
+    return wantStep
+      ? [
+          beat("shiba", "你一点都不作！想要被认真回应，本来就是应该的。"),
+          beat("purr_cat", "发一大段只换来一个嗯，会怀疑自己是不是太作，这心疼我接住了。"),
+          beat("owl", "明天试试直接说需求：「我发这些是想你多回两句」，看他接不接，比猜爱不爱清楚。"),
+        ]
+      : [
+          beat("shiba", "发一大段就回个嗯？摇摇先替你不平，这敷衍也太明显了！"),
+          beat("purr_cat", "你攒了一大段话递过去，只接到一个嗯，那落差真的扎心。"),
+          beat("owl", "（推眼镜）先别急着定爱不爱。看行为：他会不会主动找你、记不记得你说的事，比一个嗯准。"),
+        ];
+  }
+  if (emotion === "angry" && workplace) {
+    return wantStep
+      ? [
+          beat("shiba", "别一个人扛，摇摇陪你把这事捋直，甩锅甩不到你头上！"),
+          beat("purr_cat", "你刚说被老板当众骂，那口气还没顺，先不用逼自己想通。"),
+          beat("owl", "明天先把那件事的时间线写下来，开会前发群里留痕，下次甩锅就有据可查。"),
+        ]
+      : [
+          beat("shiba", "当众骂人算什么本事？摇摇先替你炸毛，这锅不该你背！"),
+          beat("purr_cat", "被老板当着那么多人面说，换谁心里都堵得慌，那口气还没顺吧？"),
+          beat("owl", "（按住摇摇）坐下。骂的是他的情绪，不是你的本事，这两样先分开。"),
+        ];
+  }
+  if (emotion === "angry") {
+    return [
+      beat("shiba", "烦就烦，破防就破防，摇摇陪你骂两句，不用憋着！"),
+      beat("purr_cat", "你说好烦，那团火还没散吧？我陪你坐会儿，不用急着整理成道理。"),
+      beat("owl", "（推眼镜）先把烦的那件事写下来，拆成能动的和动不了的，能动的明天先动一小步。"),
+    ];
+  }
+  // 通用委屈 / 心情不好 / 焦虑：护短 + 接住 + 看山记本撑腰收口。
+  return [
+    beat("shiba", "谁给你气受了？摇摇先站你这边，这委屈不该你一个人咽。"),
+    beat("purr_cat", "你说心情不好，那心里堵着的那块，不用急着整理成道理，我听着。"),
+    beat("kanshan", "（记本上）今天这页我替你记着：你受委屈了，我们都在。"),
+  ];
+}
+
 export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Reply {
   const { need, willing, barrier } = turn.next,
     speaker = turn.named ?? byNeed[need];
   const line = (text: string): Reply => ({ speaker, text });
+  // 负面爆点轮：多宠接力护短，绝不落到单句敷衍安抚。
+  if (
+    isNegativeEmotion(turn.emotion) &&
+    need !== "article" &&
+    need !== "comments" &&
+    need !== "quiet"
+  ) {
+    const relay = dramaRelay(room, text, turn.emotion, need === "act");
+    if (relay) return { ...relay[0], replies: relay };
+  }
   switch (need) {
     case "article":
       return { speaker, ...evidence(room, turn.term) };

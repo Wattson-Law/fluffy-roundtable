@@ -4,6 +4,7 @@ import { getDayPeriod, pickLivingDrama } from "@/lib/living-room-scripts";
 import { type Sticker, pickFallbackSticker } from "@/lib/sticker-pack";
 import { resolveVibe } from "@/lib/pet-rhythm";
 import {
+  appendRelayReply,
   changeRoom,
   type Turn,
   settleSpeech,
@@ -51,11 +52,37 @@ export function usePetDialogue() {
   const [checking, setChecking] = useState(true);
   const active = useRef<AbortController | null>(null),
     since = useRef(0);
+  // 接力后续气泡的错峰定时器：卸载／关闭小屋／换话题时必须清理，绝不把上一轮的话冒到新对话里。
+  const relayTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  function clearRelay() {
+    for (const t of relayTimers.current) clearTimeout(t);
+    relayTimers.current = [];
+  }
+  function scheduleRelay(
+    key: string,
+    relay: NonNullable<SpeechStart["relay"]>,
+    via: "model" | "local" | "fallback",
+  ) {
+    clearRelay();
+    let delay = 0;
+    relay.slice(1).forEach((r, i) => {
+      delay += 500 + i * 120; // 每拍间隔 500／620ms，落在 450–750ms 错峰区间
+      relayTimers.current.push(
+        setTimeout(() => {
+          updateBook((b) => appendRelayReply(b, key, r, Date.now(), via));
+          const tail = getBook()
+            .threads.find((t) => t.key === key)
+            ?.turns.at(-1);
+          if (tail && tail.speaker !== "user" && tail.via === via) remember(tail.id);
+        }, delay),
+      );
+    });
+  }
   useEffect(() => {
     since.current = Date.now();
     if (publicExhibit) {
       setChecking(false);
-      return;
+      return () => clearRelay();
     }
     const c = new AbortController();
     void fetch(endpoint, {
@@ -73,11 +100,13 @@ export function usePetDialogue() {
     return () => {
       c.abort();
       active.current?.abort();
+      clearRelay();
     };
   }, []);
   function cancel() {
     active.current?.abort();
     active.current = null;
+    clearRelay();
     setBusy(false);
     setNotice("");
   }
@@ -146,6 +175,9 @@ export function usePetDialogue() {
         );
         const tail = updated.threads.find((t) => t.key === room.key)?.turns;
         if (tail?.at(-2)?.id === anchor && tail.at(-1)?.via === "model") remember(tail.at(-1)!.id);
+        // 单请求多宠接力：第 1 条已落位，第 2、3 条错峰冒泡，activeSpeaker 随之切换。
+        if (Array.isArray(j.replies) && j.replies.length > 1)
+          scheduleRelay(room.key, j.replies, "model");
       }
     } catch (e) {
       if (
@@ -157,8 +189,11 @@ export function usePetDialogue() {
       ) {
         const msg =
           reasons[deadline.aborted ? "timeout" : (e as Error).message] ?? "模型这次没连上";
-        if (fallback)
+        if (fallback) {
           updateBook((b) => settleSpeech(b, room.key, anchor, fallback, Date.now(), "fallback"));
+          if (fallback.replies && fallback.replies.length > 1)
+            scheduleRelay(room.key, fallback.replies, "fallback");
+        }
         setNotice(msg + (fallback ? "，这句由本机接住。" : "，没有生成第二句。"));
       }
     } finally {
@@ -189,6 +224,9 @@ export function usePetDialogue() {
     if (room && speech.anchor) {
       remember(speech.anchor);
       void deliver(room, "reader", speech.anchor, speech.fallback);
+    } else if (room && speech.relay) {
+      // 离线公开版：第 1 条已由 startSpeech 落位，其余错峰冒泡进聊天流。
+      scheduleRelay(key, speech.relay, "local");
     }
   }
   function sendSticker(key: string, sticker: Sticker) {

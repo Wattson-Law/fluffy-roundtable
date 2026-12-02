@@ -1,8 +1,43 @@
+import type { Speaker } from "@/types";
 import { isPet, type PetPacket, type PetReply } from "./pet-dialogue.ts";
 import { sentenceChoices } from "./bookmarks.ts";
 import { petMessages } from "./pet-personas.ts";
 import { planPetTurn, addsToTable, prescribesTask } from "./pet-turn-plan.ts";
-import { isValidSticker } from "./sticker-pack.ts";
+import { emotionStickerFor, isValidSticker, type StickerId } from "./sticker-pack.ts";
+import type { TurnEmotion } from "./turn-intent.ts";
+
+const EMOTIONS: ReadonlySet<string> = new Set([
+  "angry",
+  "hurt",
+  "betrayed",
+  "heartbreak",
+  "anxious",
+  "playful",
+  "happy",
+  "neutral",
+]);
+
+// 校验并清洗一条接力气泡：非法角色/空文本丢弃，负面轮 cheer 贴纸丢弃，缺省按情绪补一张贴合的。
+function cleanDramaItem(
+  item: unknown,
+  fallback: TurnEmotion,
+  excluded?: Speaker | "user",
+): PetReply | null {
+  if (!item || typeof item !== "object") return null;
+  const o = item as Record<string, unknown>;
+  const speaker = o.speaker;
+  if (!isPet(speaker) || speaker === excluded) return null;
+  const raw = typeof o.text === "string" ? o.text.trim() : "";
+  if (!raw || raw.length > 240) return null;
+  const ending = detachedSignOff[speaker];
+  const text = ending ? raw.replace(ending, "$1") : raw;
+  if (!text) return null;
+  const emotion = EMOTIONS.has(o.emotion as string) ? (o.emotion as TurnEmotion) : fallback;
+  let sticker = isValidSticker(o.sticker) ? (o.sticker as StickerId) : undefined;
+  if (sticker?.endsWith("_cheer")) sticker = undefined;
+  if (!sticker) sticker = emotionStickerFor(speaker, emotion)?.id;
+  return { speaker, text, emotion, ...(sticker ? { sticker } : {}) };
+}
 
 // Strip only a separate, trailing animal sound from ordinary chat, never a quoted source.
 const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
@@ -24,7 +59,7 @@ export async function requestPetReply(
   send: typeof fetch = fetch,
 ): Promise<PetReply | null> {
   const plan = planPetTurn(p);
-  const { fact, assigned, excluded, floor } = plan;
+  const { fact, assigned, excluded, floor, drama } = plan;
   if (p.mode === "handoff" && floor === "reader") return null;
   if (fact && !p.reading) throw new Error("no_reading");
   const timeout = AbortSignal.timeout(22_000);
@@ -44,7 +79,8 @@ export async function requestPetReply(
         messages: petMessages(p, plan),
         response_format: { type: "json_object" },
         ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
-        max_tokens: 400,
+        // 接力轮要装下 2～3 只的 JSON，放宽到 700 绝不截断；普通单气泡仍保持 400。
+        max_tokens: drama ? 700 : 400,
       }),
     });
     if (!r.ok)
@@ -65,6 +101,31 @@ export async function requestPetReply(
     }
     if (obj && typeof obj === "object" && "pass" in obj) {
       if (p.mode === "handoff" && obj.pass === true && Object.keys(obj).length === 1) return null;
+      throw new Error("invalid_reply");
+    }
+    // 结伙护短三拍接力：解析 replies[]，过滤非法项、去重说话人、最多 3 条；旧格式平滑包装为单条。
+    if (drama) {
+      const items = Array.isArray(obj?.replies) ? obj.replies : [obj];
+      const cleaned: PetReply[] = [];
+      const seen = new Set<Speaker>();
+      for (const it of items) {
+        const r = cleanDramaItem(it, plan.emotion, excluded);
+        if (!r || seen.has(r.speaker)) continue;
+        seen.add(r.speaker);
+        cleaned.push(r);
+        if (cleaned.length >= 3) break;
+      }
+      if (cleaned.length >= 2) {
+        const first = cleaned[0];
+        return {
+          speaker: first.speaker,
+          text: first.text,
+          ...(first.sticker ? { sticker: first.sticker } : {}),
+          emotion: first.emotion,
+          replies: cleaned,
+        };
+      }
+      if (cleaned.length === 1) return cleaned[0];
       throw new Error("invalid_reply");
     }
     const speaker: unknown = obj?.speaker;

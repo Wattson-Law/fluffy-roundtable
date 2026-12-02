@@ -1,4 +1,4 @@
-"""Verify the fifth-seat composition and the real dock wake sequence on a production build."""
+"""Verify the layered four-chair composition and the real dock wake sequence on a production build."""
 
 import argparse
 from pathlib import Path
@@ -26,7 +26,7 @@ def exercise(browser, base, width, height, reduced, shots):
         page.evaluate(
             """() => {
           window.wakeFrames = [];
-          const ink = document.querySelector('.pet-ink');
+          const ink = document.querySelector('.window-pet .pet-ink');
           new MutationObserver(() => {
             const frame = ink.src.match(/wake(\\d)/);
             if (frame) wakeFrames.push(Number(frame[1]));
@@ -55,7 +55,7 @@ def exercise(browser, base, width, height, reduced, shots):
             """el => {
           const seats = [...el.querySelectorAll('.bench-seat')].map(b => {
             const r = b.getBoundingClientRect();
-            return [b.dataset.speaker,r.top,b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
+            return [b.dataset.speaker,r.x,b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
           });
           const bounds=el.getBoundingClientRect(), composer=el.querySelector('.chat-compose').getBoundingClientRect();
           return {seats,flow:el.querySelector('.room-flow').clientHeight, fits:bounds.top>=0 && bounds.left>=0 &&
@@ -63,9 +63,9 @@ def exercise(browser, base, width, height, reduced, shots):
             overflow:document.documentElement.scrollWidth-innerWidth};
         }"""
         )
-        owl, cat, fox, dog = result["seats"]
-        depth = min(cat[1], dog[1]) - max(owl[1], fox[1])
-        assert depth >= 8, result
+        chairs = result['seats']
+        assert [s[0] for s in chairs] == ['kanshan', 'purr_cat', 'owl', 'shiba']
+        assert all(a[1] < b[1] for a, b in zip(chairs, chairs[1:])), result
         assert (
             all(s[2] for s in result["seats"])
             and result["fits"]
@@ -87,16 +87,15 @@ def exercise(browser, base, width, height, reduced, shots):
         expect(room.locator(".chat-compose")).to_have_attribute(
             "data-addressed", "true"
         )
-        expect(entry).to_have_value("考据猫头鹰，我想问个问题。")
-        expect(room.locator('.bench-seat[data-active="true"]')).to_have_attribute(
-            "data-speaker", original
-        )
+        expect(entry).to_have_value("圆咕，我想问个问题。")
+        expect(room.locator('.bench-seat[data-active="true"]')).to_have_attribute('data-speaker', 'owl')
+        expect(room.locator('.bench-seat[data-active="true"]')).to_have_attribute('data-speaker', original)
         expect(seat).to_have_attribute("data-nudged", "false")
         expect(room.locator(".chat-compose")).to_have_attribute(
             "data-addressed", "false"
         )
         print(
-            f'PASS {width}x{height}, depth={depth:.1f}px, flow={result["flow"]}px, hits=4, overflow=0, wake={frames}'
+            f'PASS {width}x{height}, chair order verified, flow={result["flow"]}px, hits=4, overflow=0, wake={frames}'
         )
     finally:
         ctx.close()

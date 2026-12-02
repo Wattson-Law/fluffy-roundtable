@@ -51,9 +51,16 @@ export async function POST(req: Request) {
   inFlight++;
   try {
     const reply = await requestPetReply(p, c, req.signal);
-    return reply
-      ? json({ source: "model", model: c.model, reply })
-      : json({ source: "reader_floor" });
+    if (!reply) return json({ source: "reader_floor" });
+    // 向后兼容：reply 永远是第一条（reading_journey / review_smoke 断言 reply.text），
+    // replies 同时给出完整接力数组，旧客户端只读 reply 也不破坏。
+    const first = {
+      speaker: reply.speaker,
+      text: reply.text,
+      ...(reply.sticker ? { sticker: reply.sticker } : {}),
+      ...(reply.emotion ? { emotion: reply.emotion } : {}),
+    };
+    return json({ source: "model", model: c.model, reply: first, replies: reply.replies ?? [first] });
   } catch (e) {
     const error = (e as Error).message;
     return json(

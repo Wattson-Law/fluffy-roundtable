@@ -32,14 +32,23 @@ import thinking from "../../assets/action-poses/v1/poses/owl-thinking.png";
 import laughing from "../../assets/action-poses/v1/poses/shiba-laughing.png";
 import looking from "../../assets/action-poses/v1/poses/liukanshan-magnifier.png";
 import { publicExhibit } from "./public-exhibit";
-import type { StickerId } from "./sticker-pack";
+import { getSticker, type StickerId } from "./sticker-pack";
 const companionBase = `${publicExhibit ? "." : ""}/companions`;
-export const stickerArt = (id: StickerId) => `${companionBase}/stickers/${id}.webp`;
+export const stickerArt = (id: StickerId) =>
+  `${companionBase}/${getSticker(id)?.assetFile ?? `stickers/${id}.webp`}`;
 export const art = {
   nuonuoWakeSheet: `${companionBase}/nuonuo-wake-sheet.webp`,
   arrival: `${companionBase}/cabin-arrival.mp4`,
   arrivalPoster: `${companionBase}/cabin-arrival-poster.webp`,
   afternoon: `${companionBase}/afternoon-cabin-stage.webp`,
+  emptyStage: `${companionBase}/cabin-empty-stage.webp`,
+  tableFront: `${companionBase}/cabin-table-front.webp`,
+  gaze: {
+    kanshan: `${companionBase}/seat-kanshan-gaze.webp`,
+    purr_cat: `${companionBase}/seat-nuonuo-gaze.webp`,
+    owl: `${companionBase}/seat-yuangu-gaze.webp`,
+    shiba: `${companionBase}/seat-yaoyao-gaze.webp`,
+  },
   rainy: `${companionBase}/rainy-night-stage.webp`,
   room: room.src,
   shell: shell.src,

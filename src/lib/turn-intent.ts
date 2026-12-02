@@ -15,17 +15,58 @@ export type Need =
   | "summary"
   | "ack";
 type Barrier = "asking" | "ride" | "budget" | "time" | "other";
+/** 情绪是一等字段：负面爆点驱动「结伙护短三拍接力」，而不是防御性客服腔。 */
+export type TurnEmotion =
+  | "angry"
+  | "hurt"
+  | "betrayed"
+  | "heartbreak"
+  | "anxious"
+  | "playful"
+  | "happy"
+  | "neutral";
+const negativeEmotions: ReadonlySet<TurnEmotion> = new Set([
+  "angry",
+  "hurt",
+  "betrayed",
+  "heartbreak",
+  "anxious",
+]);
+export const isNegativeEmotion = (e?: TurnEmotion): boolean => !!e && negativeEmotions.has(e);
+// 先认最具体的爆点，再认泛情绪；日常高频词优先，避免把普通倾诉误判成爆点。
+const betrayedCue =
+  /背刺|背叛|出卖|告状|打小报告|背后说|原样告诉|塑料(?:姐妹|闺蜜|朋友|友情)|坑了我|被.{0,4}坑/;
+const heartbreakCue =
+  /不爱我|不爱了|敷衍|只回|回个嗯|回个哦|冷暴力|冷淡|分手|吵架|太作|是不是太傻|心里没我/;
+const angryCue =
+  /被老板骂|被领导骂|被骂|挨骂|被训|训了|甩锅|背锅|骂我|当众|甲方|好烦|烦死|气死|破防|崩溃/;
+const hurtCue = /心情不好|委屈|憋屈|心里堵|不是滋味|难受|心里苦|想哭/;
+const anxiousCue = /焦虑|好慌|心慌|忐忑|坐立不安|心里没底|慌得/;
+const happyCue = /太高兴|高兴|开心|太棒|好消息|成功了|考过|通过了|录取|报喜/;
+const playfulCue = /哈哈|嘿嘿|嘻嘻|开玩笑|逗你|蠢事|笑死|好玩|有意思/;
+export function detectEmotion(text: string): TurnEmotion {
+  if (betrayedCue.test(text)) return "betrayed";
+  if (heartbreakCue.test(text)) return "heartbreak";
+  if (angryCue.test(text)) return "angry";
+  if (hurtCue.test(text)) return "hurt";
+  if (anxiousCue.test(text)) return "anxious";
+  if (happyCue.test(text)) return "happy";
+  if (playfulCue.test(text)) return "playful";
+  return "neutral";
+}
 export type TurnContext = {
   need: Need;
   willing?: "yes" | "no" | "undecided";
   barrier?: Barrier;
   askedWhy?: boolean;
+  emotion?: TurnEmotion;
 };
 export type ReadingOfTurn = {
   next: TurnContext;
   named?: Speaker;
   term?: string;
   uncertain: boolean;
+  emotion: TurnEmotion;
 };
 // New display names first, then every familiar alias readers already type.
 const voiceAliases = [
@@ -144,7 +185,7 @@ const cues: [Need, RegExp][] = [
   ],
   [
     "act",
-    /先做(?:点)?什么|从哪[里儿]?(?:开始|下手)|第一步|下一步|小行动|怎么办|怎么(?:开口|办到|做|安排)|给(?:我|个|点)?.{0,3}(?:办法|建议)|想(?:个|想)?办法|帮我(?:想|排).{0,3}(?:办法|计划)/,
+    /先做(?:点)?什么|从哪[里儿]?(?:开始|下手)|第一步|下一步|小行动|怎么办|咋办|怎么(?:开口|办到|做|安排|反击)|该怎么回|有什么办法|有(?:没有|啥|什么)(?:办法|招|辙)|要忍吗|忍着吗|该不该忍|给(?:我|个|点)?.{0,3}(?:办法|建议)|想(?:个|想)?办法|帮我(?:想|排).{0,3}(?:办法|计划)/,
   ],
   ["rehearse", /陪我练|练(?:一练|一下|一句)|演练/],
   ["weigh", /分析|利弊|权衡|帮我(?:比较|理一理|捋)/],
@@ -161,7 +202,7 @@ const cues: [Need, RegExp][] = [
 const negated =
   /(?:别(?:再|光|只)?|不(?:必|想|要|用|需要|是)(?:再|光|只)?|停止)(?:你们?|帮我|给我|替我|告诉我|跟我|我该|该|听|看|讲|说|只|继续|再|一味|急着|一直|做|分析|什么|让我)*(?:一点|点|个)?$/;
 const selfAskingHow = /我(?:们)?(?:现在|接下来)?(?:应该|可以|该|要|能)?$/;
-export function explicitNeed(parts: readonly string[]): Need | undefined {
+export function explicitNeed(parts: readonly string[], selfContext = false): Need | undefined {
   let chosen: Need | undefined;
   for (const piece of parts) {
     let at = -1,
@@ -172,7 +213,14 @@ export function explicitNeed(parts: readonly string[]): Need | undefined {
         if (m.index! < at || (need !== "listen" && negated.test(before))) continue;
         // “怎么办” asks about a situation; on its own it doesn't say who wants advice.
         // Leave that inference to the live conversation, not a list of third-person topics.
-        if (need === "act" && m[0].startsWith("怎么") && !selfAskingHow.test(before)) continue;
+        // 但当读者本人正处在负面情绪里（或刚被骂完追问），这就是在替自己问办法，不再错挡。
+        if (
+          need === "act" &&
+          m[0].startsWith("怎么") &&
+          !selfAskingHow.test(before) &&
+          !selfContext
+        )
+          continue;
         at = m.index!;
         hit = need;
       }
@@ -230,7 +278,12 @@ export function readTurn(text: string, previous?: TurnContext): ReadingOfTurn {
   }
   const term = text.match(/[‘“「『《]([^’”」』》]{1,60})[’”」』》]/)?.[1];
   const named = voices[text.match(vocative)?.[1] ?? ""];
-  let need = explicitNeed(parts);
+  const detected = detectEmotion(text);
+  const priorEmotion = prior?.emotion;
+  // 读者本人正处在负面情绪里（或刚被骂完追问办法）时，“怎么办”是在替自己问，不再被错挡。
+  const selfContext =
+    isNegativeEmotion(detected) || (isNegativeEmotion(priorEmotion) && !aboutSomeoneElse);
+  let need = explicitNeed(parts, selfContext);
   const lastClause = parts.at(-1) ?? "";
   const continuingElsewhere =
     parts.slice(0, -1).some((p) => stop.test(p) && leavesReading(p)) &&
@@ -276,10 +329,25 @@ export function readTurn(text: string, previous?: TurnContext): ReadingOfTurn {
     willing = undefined;
     askedWhy = false;
   }
+  // 情绪跟随读者本人：追问办法/继续倾诉时沿用上一轮的爆点，换话题或问文章则归零。
+  let emotion: TurnEmotion = detected;
+  if (
+    emotion === "neutral" &&
+    !fresh &&
+    !aboutSomeoneElse &&
+    isNegativeEmotion(priorEmotion) &&
+    (need === "act" || need === "listen" || need === "ack")
+  )
+    emotion = priorEmotion!;
+  if (need === "article" || need === "comments" || need === "quiet" || aboutSomeoneElse)
+    emotion = "neutral";
+  // 负面爆点即使没有显式诉求，也按「想被听见」接住，绝不落到敷衍的 ack。
+  if (isNegativeEmotion(emotion) && need === "ack") need = "listen";
   return {
-    next: { need, willing, barrier, askedWhy: need === "fear" || askedWhy },
+    next: { need, willing, barrier, askedWhy: need === "fear" || askedWhy, emotion },
     named,
     term,
     uncertain,
+    emotion,
   };
 }

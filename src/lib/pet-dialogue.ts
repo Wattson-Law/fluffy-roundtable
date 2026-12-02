@@ -7,7 +7,14 @@ export { readingForRoom };
 
 export const isPet = (s: unknown): s is Speaker =>
   s === "purr_cat" || s === "owl" || s === "shiba" || s === "kanshan";
-export type PetReply = { speaker: Speaker; text: string; sticker?: string };
+export type PetReply = {
+  speaker: Speaker;
+  text: string;
+  sticker?: string;
+  emotion?: import("./turn-intent.ts").TurnEmotion;
+  /** 结伙护短三拍接力：单请求多宠数组。单条回复时省略，保持旧协议兼容。 */
+  replies?: PetReply[];
+};
 export type PetPacket = {
   mode: "reader" | "handoff";
   reading?: TableReading;

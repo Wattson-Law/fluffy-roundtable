@@ -3,27 +3,48 @@ import { useEffect, useState, type ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import type { Speaker } from "@/types";
 import { beatDelayMs, splitReplyBeats, type VibeMode } from "@/lib/pet-rhythm";
-import { STICKERS, pickFallbackSticker } from "@/lib/sticker-pack";
+import { emotionStickerFor, getSticker } from "@/lib/sticker-pack";
+import { handoffs, type WorryPet } from "@/lib/stage-reactions";
+import { detectEmotion, isNegativeEmotion } from "@/lib/turn-intent";
 import { playPetSound } from "@/lib/pet-sound";
 import { art, stickerArt } from "@/lib/art";
 import { names, type Turn } from "@/lib/companion";
 import { zhihuSource } from "@/lib/listening-topics";
+
+// 贴纸底部音效文案按 mood 贴合情绪，不再把所有摇摇贴纸写死成「汪呜 · 啪嗒」。
+const stickerCaption: Record<string, string> = {
+  fierce: "💢 汪！护短拍桌",
+  comfort: "💧 轻拍手背 · 贴贴",
+  smirk: "✨ 推眼镜 · 看穿",
+  note: "📝 沙沙 · 记本上",
+  wave: "♪ 抬爪打招呼",
+  listen: "♪ 竖起耳朵 · 轻响",
+  curious: "♪ 歪头好奇",
+  cheer: "♪ 开心转圈 · 啪嗒",
+  offer: "♪ 递过来 · 啪嗒",
+  sleepy: "♪ 打盹 · 呼噜",
+};
 
 export function RoundThread({
   turns,
   vibe,
   alive,
   attachment,
+  onHandOff,
+  onReplay,
   onAddress,
 }: {
   turns: Turn[];
   vibe: VibeMode;
   alive: boolean;
   onAddress: (pet: Speaker) => void;
+  onReplay: (pet: Speaker) => void;
+  onHandOff?: (id: string, pet: WorryPet, from: HTMLElement) => void;
   attachment: (turn: Turn) => ReactNode;
 }) {
   // Restored messages belong on the page, but are neither arrivals nor new announcements.
   const [restored] = useState(() => new Set(turns.map((t) => t.id)));
+  const [choosing, setChoosing] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   return (
@@ -37,23 +58,15 @@ export function RoundThread({
     >
       {turns.map((t) => {
         const who = t.speaker;
-        const sticker =
-          alive &&
-          (t.sticker
-            ? STICKERS.find((s) => s.id === t.sticker)
-            : t.kind === "reply" && who !== "user"
-              ? pickFallbackSticker(who, vibe === "cozy" ? "listen" : "cheer")
-              : undefined);
-        const voice =
-          sticker &&
-          (
-            {
-              nuonuo: ["喵呜", "meow"],
-              yaoyao: ["汪呜", "bark"],
-              yuangu: ["咕咕", "coo"],
-              kanshan: ["轻茶", "tea"],
-            } as const
-          )[sticker.speaker];
+        // 情绪强绑定：显式贴纸优先；负面轮按 emotion×speaker 补一张贴合的；缺省宁可不显示，
+        // 彻底删掉 vibe==="cozy"?"listen":"cheer" 的盲兜底，绝不给负面情绪配 cheer 笑脸。
+        const sticker = alive
+          ? t.sticker
+            ? getSticker(t.sticker)
+            : t.kind === "reply" && who !== "user" && t.emotion && isNegativeEmotion(t.emotion)
+              ? emotionStickerFor(who, t.emotion)
+              : undefined
+          : undefined;
         const beats = !alive || who === "user" ? [t.text] : splitReplyBeats(t.text);
         const url = t.kind === "listening" ? zhihuSource(t.publicUrl) : undefined;
         return (
@@ -61,6 +74,7 @@ export function RoundThread({
             className="round-message"
             key={t.id}
             data-speaker={who}
+            data-disposed={!!t.disposedTo}
             data-kind={t.kind}
             data-via={t.via}
             data-new={!restored.has(t.id)}
@@ -99,17 +113,27 @@ export function RoundThread({
                   ))}
                 </div>
               )}
-              {sticker && voice && (
+              {who === "user" && onHandOff && isNegativeEmotion(t.emotion ?? detectEmotion(t.text)) && (
+                <div className="worry-actions">
+                  {t.disposedTo ? <small className="worry-stamp" role="status">{handoffs[t.disposedTo].stamp}</small> : <>
+                    <button type="button" aria-expanded={choosing === t.id} onClick={() => setChoosing(choosing === t.id ? null : t.id)}>把这事交出去</button>
+                    {choosing === t.id && (Object.keys(handoffs) as WorryPet[]).map(pet => <button type="button" key={pet}
+                      onClick={e => { onHandOff(t.id, pet, e.currentTarget); setChoosing(null); }}>{handoffs[pet].choice}</button>)}
+                  </>}
+                </div>
+              )}
+              {sticker && (
                 <div className="sticker-message">
                   <img src={stickerArt(sticker.id)} alt={sticker.label} />
                   <button
                     type="button"
                     onClick={() => {
-                      playPetSound(voice[1]);
+                      if (who !== "user") onReplay(who);
+                      playPetSound(sticker.sound);
                       playPetSound("sticker_plop");
                     }}
                   >
-                    ♪ {voice[0]} · 啪嗒
+                    {stickerCaption[sticker.mood] ?? `♪ ${sticker.label}`}
                   </button>
                 </div>
               )}

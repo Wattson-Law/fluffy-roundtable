@@ -563,6 +563,9 @@ export default function Home() {
         )}
         {overlay === "cabin" && (
           <CabinModal
+            onDispose={(id, pet) => key && updateBook(b => changeRoom(b, key, t => ({
+              ...t, turns: t.turns.map(m => m.id === id && m.speaker === "user" ? { ...m, disposedTo: pet } : m),
+            })))}
             onRestChange={setResting}
             onSticker={s => {if (key) chat.sendSticker(key,s);}}
             onSaveDiary={() => {

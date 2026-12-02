@@ -1,6 +1,6 @@
 "use client";
 import { readingHref } from "@/lib/public-exhibit";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowRight, ArrowUp, BookOpen, MessageSquare, Feather, X } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
@@ -10,6 +10,9 @@ import type { TableReading } from "@/lib/table-reading";
 import { names, type Room, type Turn } from "@/lib/companion";
 import { PaperDialog } from "@/components/companion/PaperDialog";
 import { resolveVibe } from "@/lib/pet-rhythm";
+import { playPetSound } from "@/lib/pet-sound";
+import { detectEmotion } from "@/lib/turn-intent";
+import type { WorryPet } from "@/lib/stage-reactions";
 import { SoundToggle } from "@/components/companion/SoundToggle";
 import type { Sticker } from "@/lib/sticker-pack";
 import { StickerPicker } from "./StickerPicker";
@@ -49,6 +52,7 @@ export function CabinModal({
   onDraftStart,
   onSay,
   onSticker,
+  onDispose,
   onSaveDiary,
   onRestChange,
   article,
@@ -67,6 +71,7 @@ export function CabinModal({
   onFoldStart?: () => void;
   onDraftStart?: () => void;
   onRestChange?: (rest: boolean) => void;
+  onDispose?: (id: string, target: WorryPet) => void;
   onSticker?: (s: Sticker) => void;
   onSaveDiary?: () => void;
   onSay: (s: string) => void;
@@ -92,6 +97,37 @@ export function CabinModal({
   const { loading, error } = article ?? {};
   const reduced = useReducedMotion();
   const [rest, setRest] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const [stageCompact, setStageCompact] = useState(false);
+  const collapseTimer = useRef(0);
+  const finishIntro = useCallback(() => {
+    setIntroDone(true);
+    clearTimeout(collapseTimer.current);
+    collapseTimer.current = window.setTimeout(() => setStageCompact(true), 300);
+  }, []);
+  function compactNow() {
+    clearTimeout(collapseTimer.current);
+    setIntroDone(true);
+    setStageCompact(true);
+  }
+  const paper = useRef<HTMLDivElement>(null);
+  const catchTimer = useRef(0);
+  const [toss, setToss] = useState<{ pet: WorryPet; id: string; style: CSSProperties } | null>(null);
+  function handOff(id: string, pet: WorryPet, from: HTMLElement) {
+    const frame = paper.current?.getBoundingClientRect();
+    const seat = paper.current?.querySelector(`.bench-seat[data-speaker="${pet}"]`)?.getBoundingClientRect();
+    if (!frame || !seat || !onDispose) return;
+    const start = from.getBoundingClientRect();
+    const x = start.left + start.width / 2, y = start.top + start.height / 2;
+    const dx = seat.left + seat.width / 2 - x, dy = seat.top + seat.height / 2 - y;
+    setToss({ id, pet, style: { left: x - frame.left, top: y - frame.top,
+      "--dx": `${dx}px`, "--dy": `${dy}px`, "--mx": `${dx * .51}px`, "--my": `${dy * .6 - 48}px` } as CSSProperties });
+    onDispose(id, pet);
+    playPetSound(pet === "owl" ? "stamp" : "sticker_plop");
+    clearTimeout(catchTimer.current);
+    catchTimer.current = window.setTimeout(() => setToss(null), 1500);
+  }
+  useEffect(() => () => { clearTimeout(collapseTimer.current); clearTimeout(catchTimer.current); }, []);
   const restTrigger = useRef<HTMLButtonElement>(null);
   function leaveRest() {
     onRestChange?.(false);
@@ -167,6 +203,11 @@ export function CabinModal({
     );
   }
   const inputs = !!room && !leaving;
+  function spotlight(pet: Speaker) {
+    clearTimeout(feedback.current.seat);
+    setNudgedPet(pet);
+    feedback.current.seat = window.setTimeout(() => setNudgedPet(null), 1350);
+  }
   function address(pet: Speaker) {
     if (!inputs || composing.current) return;
     const salutation = Object.values(names)
@@ -181,17 +222,17 @@ export function CabinModal({
     onDraftStart?.();
     setAddressNotice("");
     setDraft(next);
-    clearTimeout(feedback.current.seat);
+    spotlight(pet);
     clearTimeout(feedback.current.compose);
-    setNudgedPet(pet);
     setAddressed(true);
-    feedback.current.seat = window.setTimeout(() => setNudgedPet(null), 380);
     feedback.current.compose = window.setTimeout(() => setAddressed(false), 420);
   }
   function submit() {
     if (!inputs || chat?.checking || !draft.trim() || composing.current) return;
     setCardOpen(false);
     setAddressNotice("");
+    setNudgedPet(null);
+    compactNow();
     onSay(draft);
     setDraft("");
   }
@@ -202,7 +243,7 @@ export function CabinModal({
       onClose={rest ? leaveRest : fold}
     >
       {rest && <RainyRest onBack={leaveRest} />}
-      <div className="cabin-paper" hidden={rest} inert={leaving || rest}>
+      <div ref={paper} className="cabin-paper" data-chat-first={stageCompact && personal && started && !publicTopic && !room?.bookmark} hidden={rest} inert={leaving || rest}>
         <div
           className="cabin-shell-bg"
           aria-hidden="true"
@@ -234,7 +275,13 @@ export function CabinModal({
             <X size={17} />
           </button>
         </header>
+        {toss && !reduced && <span key={toss.id} className="worry-flight" style={toss.style} aria-hidden="true">🗞️</span>}
         <RoomScene
+          compact={stageCompact} introDone={introDone} onIntroDone={finishIntro}
+          onToggle={() => { clearTimeout(collapseTimer.current); setStageCompact(v => !v); }}
+          beat={turns?.length ?? 0} beatId={turns?.at(-1)?.id}
+          emotion={turns?.at(-1)?.emotion ?? detectEmotion(turns?.findLast(t => t.speaker === "user")?.text ?? "")}
+          worryTarget={toss?.pet}
           alive={!!onSticker}
           nudgedPet={nudgedPet}
           speaker={turns?.at(-1)?.speaker}
@@ -418,6 +465,8 @@ export function CabinModal({
               turns={turns ?? []}
               alive={!!onSticker}
               vibe={vibe}
+              onReplay={spotlight}
+              onHandOff={onDispose ? handOff : undefined}
               attachment={attachment}
               onAddress={address}
             />
@@ -482,7 +531,7 @@ export function CabinModal({
                   </div>
                 ) : (
                   readerLed && (
-                    <div className="reader-floor">
+                    <div className="reader-floor" data-quiet-hint={!chat?.checking && started}>
                       <i />
                       {chat?.checking
                         ? "正在确认接话方式…"
@@ -556,6 +605,7 @@ export function CabinModal({
                     <StickerPicker
                       onPick={(s) => {
                         onDraftStart?.();
+                        compactNow();
                         onSticker(s);
                       }}
                     />

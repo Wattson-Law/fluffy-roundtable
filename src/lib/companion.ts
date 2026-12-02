@@ -62,6 +62,8 @@ export type Turn = {
   via?: "model" | "local" | "fallback";
   publicUrl?: string;
   sticker?: import("./sticker-pack").StickerId;
+  emotion?: import("./turn-intent").TurnEmotion;
+  disposedTo?: import("./stage-reactions").WorryPet;
 };
 export type Room = {
   memoryFocus?: string;
@@ -145,6 +147,8 @@ function append(
   at: number,
   quoteRef?: Turn["quoteRef"],
   via?: Turn["via"],
+  sticker?: Turn["sticker"],
+  emotion?: Turn["emotion"],
 ): Room {
   const id =
     globalThis.crypto?.randomUUID?.() ??
@@ -152,9 +156,20 @@ function append(
   return {
     ...t,
     touched: at,
-    turns: [...t.turns, { id, speaker, kind, text, at, quoteRef, ...(via ? { via } : {}) }].slice(
-      -MAX_TURNS,
-    ),
+    turns: [
+      ...t.turns,
+      {
+        id,
+        speaker,
+        kind,
+        text,
+        at,
+        quoteRef,
+        ...(via ? { via } : {}),
+        ...(sticker ? { sticker } : {}),
+        ...(emotion ? { emotion } : {}),
+      },
+    ].slice(-MAX_TURNS),
   };
 }
 /** Local public discussion is not reader testimony, a memory candidate or a model turn. */
@@ -241,8 +256,17 @@ const themes = [
   },
 ];
 const ordinaryNote = "上次聊到一半的小屋还亮着灯。想接着说说，我都在听；想继续安静看书也很好。";
-type SpeechReply = Pick<Turn, "text" | "quoteRef"> & { speaker: Speaker };
-export type SpeechStart = { book: Book; anchor?: string; fallback?: SpeechReply };
+type SpeechReply = Pick<Turn, "text" | "quoteRef" | "sticker" | "emotion"> & {
+  speaker: Speaker;
+  replies?: SpeechReply[];
+};
+export type SpeechStart = {
+  book: Book;
+  anchor?: string;
+  fallback?: SpeechReply;
+  /** 多宠接力的完整数组（含已落位的第 1 条）；其余由调用方错峰冒泡。 */
+  relay?: SpeechReply[];
+};
 
 /** Store the reader first: an online response must still own this exact place at the table. */
 export function startSpeech(
@@ -367,7 +391,17 @@ export function startSpeech(
     );
     return live
       ? started
-      : append(started, fallback.speaker, "reply", fallback.text, now, fallback.quoteRef, "local");
+      : append(
+          started,
+          fallback.speaker,
+          "reply",
+          fallback.text,
+          now,
+          fallback.quoteRef,
+          "local",
+          fallback.sticker,
+          fallback.emotion,
+        );
   });
   const user = book.threads
     .find((t) => t.key === key)!
@@ -376,11 +410,31 @@ export function startSpeech(
     !mute && !withdraw && need !== "quiet" && !fact && !localSource
       ? captureStatement(book, text, user.id, now, key)
       : book;
-  if (!live) return { book: recorded };
-  return { book: recorded, anchor: user.id, fallback };
+  const relay = fallback.replies && fallback.replies.length > 1 ? fallback.replies : undefined;
+  if (!live) return { book: recorded, ...(relay ? { relay } : {}) };
+  return { book: recorded, anchor: user.id, fallback, ...(relay ? { relay } : {}) };
 }
 export function say(b: Book, key: string, raw: string, now: number): Book {
-  return startSpeech(b, key, raw, now, false).book;
+  const speech = startSpeech(b, key, raw, now, false);
+  let book = speech.book;
+  // 离线公开版一次性落位整段接力（测试与静态试用）；在线小屋由 hook 错峰冒泡。
+  if (speech.relay)
+    for (const r of speech.relay.slice(1)) book = appendRelayReply(book, key, r, now, "local");
+  return book;
+}
+/** 接力后续气泡：只在读者没有插话时落位，驱动 activeSpeaker 切到当前说话人。 */
+export function appendRelayReply(
+  b: Book,
+  key: string,
+  reply: SpeechReply,
+  now: number,
+  via: "model" | "local" | "fallback",
+): Book {
+  return changeRoom(b, key, (t) =>
+    t.turns.at(-1)?.speaker === "user"
+      ? t
+      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion),
+  );
 }
 export function settleSpeech(
   b: Book,
@@ -393,7 +447,7 @@ export function settleSpeech(
   return changeRoom(b, key, (t) =>
     t.turns.at(-1)?.id !== anchor
       ? t
-      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via),
+      : append(t, reply.speaker, "reply", reply.text, now, reply.quoteRef, via, reply.sticker, reply.emotion),
   );
 }
 export function acceptChoice(

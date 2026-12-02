@@ -1,7 +1,14 @@
 import type { Speaker } from "@/types";
 import type { PetPacket } from "./pet-dialogue.ts";
 import { asksReadingFact } from "./table-reading.ts";
-import { correctedConcern, readTurn, type Need, type TurnContext } from "./turn-intent.ts";
+import {
+  correctedConcern,
+  isNegativeEmotion,
+  readTurn,
+  type Need,
+  type TurnContext,
+  type TurnEmotion,
+} from "./turn-intent.ts";
 
 export type Floor = "reader" | "support" | "discuss";
 const supportNeeds: ReadonlySet<Need> = new Set(["listen", "encourage", "fear", "obstacle"]);
@@ -30,6 +37,9 @@ export function planPetTurn(p: PetPacket) {
     }
   const fact = asksReadingFact(text, !!p.reading);
   const need: Need = fact ? "article" : (context?.need ?? "ack");
+  const emotion: TurnEmotion = context?.emotion ?? "neutral";
+  // 结伙护短三拍接力：只在读者本人负面爆点、且不是核对原文时触发，单次请求多宠接话。
+  const drama = !fact && p.mode === "reader" && isNegativeEmotion(emotion);
   const last = p.turns.at(-1)!;
   const waiting = last.speaker !== "user" && asksBack(last.text);
   const floor: Floor =
@@ -45,7 +55,10 @@ export function planPetTurn(p: PetPacket) {
     fact,
     need,
     floor,
-    assigned: p.mode === "reader" ? (named ?? (fact ? "owl" : lead[need])) : undefined,
+    emotion,
+    drama,
+    // 接力轮不锁死单一说话人（除非读者点名），让摇摇→糯糯→圆咕/看山自然接话。
+    assigned: p.mode === "reader" ? (drama ? named : (named ?? (fact ? "owl" : lead[need]))) : undefined,
     excluded: p.mode === "handoff" ? last.speaker : undefined,
   };
 }

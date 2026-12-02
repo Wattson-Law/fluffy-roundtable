@@ -6,18 +6,22 @@
  */
 import type { Speaker } from "@/types";
 import type { PetSoundId } from "./pet-sound.ts";
+import { isNegativeEmotion, type TurnEmotion } from "./turn-intent.ts";
 
 export const STICKER_SPEAKERS = ["kanshan", "nuonuo", "yuangu", "yaoyao"] as const;
 export const STICKER_MOODS = ["wave", "listen", "curious", "cheer", "offer", "sleepy"] as const;
+/** 情绪档位：负面轮专用，独立于 24 枚正典目录，绝不与 cheer 笑脸混用。 */
+export const EMOTION_MOODS = ["fierce", "comfort", "smirk", "note"] as const;
 
 export type StickerSpeaker = (typeof STICKER_SPEAKERS)[number];
 export type StickerMood = (typeof STICKER_MOODS)[number];
-export type StickerId = `${StickerSpeaker}_${StickerMood}`;
+export type EmotionMood = (typeof EMOTION_MOODS)[number];
+export type StickerId = `${StickerSpeaker}_${StickerMood | EmotionMood}`;
 
 export type Sticker = {
   id: StickerId;
   speaker: StickerSpeaker;
-  mood: StickerMood;
+  mood: StickerMood | EmotionMood;
   label: string;
   fallbackEmoji: string;
   sound: PetSoundId;
@@ -117,10 +121,63 @@ export const STICKERS: readonly Sticker[] = STICKER_SPEAKERS.flatMap((speaker) =
 
 export const STICKER_IDS: readonly StickerId[] = STICKERS.map((sticker) => sticker.id);
 
-const byId = new Map<string, Sticker>(STICKERS.map((sticker) => [sticker.id, sticker]));
+const emotionSheets: Record<
+  EmotionMood,
+  { owner: StickerSpeaker; label: string; emoji: string; sound: PetSoundId }
+> = {
+  fierce: { owner: "yaoyao", label: "摇摇护短拍桌", emoji: "💢", sound: "bark" },
+  comfort: { owner: "nuonuo", label: "糯糯心疼递纸", emoji: "💧", sound: "purr" },
+  smirk: { owner: "yuangu", label: "圆咕推眼镜看穿", emoji: "✨", sound: "coo" },
+  note: { owner: "kanshan", label: "看山记本撑腰", emoji: "📝", sound: "page" },
+};
+export const EMOTION_STICKERS: readonly Sticker[] = EMOTION_MOODS.map((mood) => ({
+  id: `${emotionSheets[mood].owner}_${mood}` as StickerId,
+  speaker: emotionSheets[mood].owner,
+  mood,
+  label: emotionSheets[mood].label,
+  fallbackEmoji: emotionSheets[mood].emoji,
+  sound: emotionSheets[mood].sound,
+  assetFile: `${emotionSheets[mood].owner}-${mood}.webp`,
+}));
+
+const byId = new Map<string, Sticker>(
+  [...STICKERS, ...EMOTION_STICKERS].map((sticker) => [sticker.id, sticker]),
+);
 
 export function isValidSticker(id: unknown): id is StickerId {
   return typeof id === "string" && byId.has(id);
+}
+
+/** 按 ID 取贴纸（含情绪档位）；未知 ID 返回 undefined，调用方宁可不显示。 */
+export function getSticker(id: unknown): Sticker | undefined {
+  return typeof id === "string" ? byId.get(id) : undefined;
+}
+
+/**
+ * 情绪 × 说话人 → 贴纸。负面轮严格映射，绝不返回 cheer：
+ * angry/betrayed → 摇摇 fierce / 圆咕 smirk / 看山 note（糯糯保持 listen 温柔站队）；
+ * hurt/heartbreak/anxious → 糯糯 comfort / 看山 note（摇摇、圆咕 listen 安静陪着）。
+ */
+export function emotionStickerFor(
+  speaker: Speaker | StickerSpeaker,
+  emotion: TurnEmotion,
+): Sticker | undefined {
+  if (!isNegativeEmotion(emotion)) return undefined;
+  const owner = stickerSpeakerFor(speaker);
+  const fierce = emotion === "angry" || emotion === "betrayed";
+  const mood: EmotionMood | "listen" =
+    owner === "kanshan"
+      ? "note"
+      : owner === "nuonuo"
+        ? "comfort"
+        : owner === "yaoyao"
+          ? fierce
+            ? "fierce"
+            : "listen"
+          : fierce
+            ? "smirk"
+            : "listen";
+  return byId.get(`${owner}_${mood}`);
 }
 
 const speakerPrefix: Record<Speaker, StickerSpeaker> = {
