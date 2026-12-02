@@ -153,6 +153,10 @@ export function sampleRound(context: ReadingTrailItem[]): RoundtableResult {
   } : undefined);
   if (!target || !s || context.some((t) => t.origin !== "sample")) throw Error("Unknown sample");
   const other = readingItems.find((item) => item.id === s.otherSlug)!;
+  return makeReadingRound(s, target, other, context.length);
+}
+
+export function makeReadingRound(s: Pick<Sheet, "mode" | "title" | "quote" | "opening" | "evidence" | "dog" | "bridge" | "close" | "takeaway" | "action" | "catBadgeTheme" | "catBadgeName">, target: ReadingTrailItem, other: ZhihuItem, count: number): RoundtableResult {
   return {
     mode: s.mode,
     topicTitle: s.title,
@@ -173,7 +177,7 @@ export function sampleRound(context: ReadingTrailItem[]): RoundtableResult {
         mood: "glasses",
         text: s.evidence,
         quoteRef: {
-          sourceTag: `READ_${context.length - 1}`,
+          sourceTag: `READ_${count - 1}`,
           excerpt: s.quote,
           sourceTitle: s.title,
           sourceAuthor: target.author,
@@ -199,7 +203,7 @@ export function sampleRound(context: ReadingTrailItem[]): RoundtableResult {
         author: other.author,
         url: other.url,
         voteUpCount: other.voteUpCount,
-        authoritylevel: 0,
+        authoritylevel: other.authoritylevel,
         excerpt: other.contentText.slice(0, 60),
         why: "",
       },
@@ -213,7 +217,7 @@ export function sampleRound(context: ReadingTrailItem[]): RoundtableResult {
     meta: {
       llmUsed: false,
       degraded: false,
-      trailCount: context.length,
+      trailCount: count,
       note: "窗边共读",
     },
   };

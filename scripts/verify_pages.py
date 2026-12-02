@@ -42,6 +42,12 @@ def check(browser, base, width, shots):
             expect(entry).to_have_attribute('referrerpolicy','no-referrer')
     page.goto(base); expect(page.get_by_role('heading',level=1)).to_have_text('阅读广场')
     expect(page.get_by_role('button', name='打开毛茸茸小屋')).to_be_visible()
+    # Each guide stays in its own dock, including on the narrow mobile shelf.
+    left, right = page.locator('.diary-dock'), page.locator('.window-dock')
+    for dock in (left, right):
+        expect(dock.locator('.dock-guide .toast-enter')).to_be_visible()
+    lbox, rbox = left.bounding_box(), right.bounding_box()
+    assert lbox['x'] + lbox['width'] <= rbox['x'] and rbox['x'] > width / 2
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
     if shots: page.screenshot(path=shots/f'feed-{width}.png')
     expect(page.get_by_role('button',name='热榜',exact=True)).to_have_attribute('aria-pressed','true')
@@ -50,8 +56,11 @@ def check(browser, base, width, shots):
     expect(articles.nth(1)).to_be_visible()
     comments = articles.first.get_by_role('button',name=re.compile('条评论'))
     comments.click(); expect(articles.first.get_by_text('精选评论')).to_be_visible()
-    page.reload(); expect(articles).to_have_count(2)
-    expect(articles.first.get_by_role('link',name='查看原文')).to_have_attribute('href','?sample=interview-last-bus')
+    sources = articles.get_by_role('link',name='查看原帖').evaluate_all('(links) => links.map(link => link.href)')
+    topic_id = page.url.split('?topic=')[-1]
+    assert 2 <= len(sources) <= 3 and all(re.fullmatch(r'https://www\.zhihu\.com/question/'+topic_id+r'/answer/\d+', u) for u in sources)
+    page.reload(); expect(articles).to_have_count(len(sources))
+    assert articles.get_by_role('link',name='查看原帖').evaluate_all('(links) => links.map(link => link.href)') == sources
     page.go_back(); page.get_by_role('button',name='编辑推荐',exact=True).click()
     page.get_by_role('button',name='一页笔记，什么时候才算读完？',exact=True).click()
     expect(page).to_have_url(base+'?sample=weekend-notebook'); page.reload()
@@ -91,6 +100,7 @@ def check(browser, base, width, shots):
     room.get_by_role('button',name='关闭小屋').click(); page.reload()
     page.get_by_role('button',name=re.compile('^猫咖手账')).click(); page.get_by_role('button',name='回到原段').click()
     expect(page.get_by_role('dialog',name='书签原段').locator('mark')).to_have_text(quote)
+    page.goto(base+'?sample=interview-last-bus'); expect(page.get_by_role('heading',level=1)).to_have_text('先去见见那个以后要带你的人')
     page.goto(base+'app/?sample=two-bookmarks'); expect(page.get_by_role('heading',level=1)).to_have_text('两张书签，留下两种读法'); expect(page).to_have_url(base+'?sample=two-bookmarks')
     page.goto(base+'app/'); page.get_by_role('textbox',name='搜索试读文章').fill('笔记'); page.get_by_role('button',name='搜索',exact=True).click(); expect(page.locator('article[data-read-index]').first).to_be_visible()
     source=page.locator('article[data-read-index] a').first.get_attribute('href'); assert source.startswith('?sample='),source

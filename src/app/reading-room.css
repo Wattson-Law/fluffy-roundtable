@@ -630,35 +630,8 @@ button:disabled {
   width: 5px;
   height: 5px;
 }
-.gather-scene,
-.gather-scene img {
-  position: absolute;
-}
-.gather-scene {
-  inset: 0;
-  transition: opacity .48s ease;
-}
-.gather-scene img {
-  object-fit: contain;
-  transform-origin: center bottom;
-}
-.room-host { z-index: 3; left: 48%; bottom: 43%; width: 21%; height: 49%; }
-.arr-cat { z-index: 4; left: 5%; bottom: 7%; width: 26%; height: 55%; }
-.arr-owl { z-index: 1; left: 25%; bottom: 43%; width: 21%; height: 48%; }
-.arr-dog { z-index: 4; left: 69%; bottom: 7.5%; width: 26%; height: 55%; }
-.gather-scene :is(.room-host, .arr-cat, .arr-owl, .arr-dog) { object-position: center bottom; }
-.arriving .arr-owl {
-  animation: owl-arrives 1.35s 0.34s both;
-}
-.arriving .arr-cat {
-  animation: cat-arrives 1.27s 0.61s both;
-}
-.arriving .arr-dog {
-  animation: dog-arrives 1.31s 0.87s both;
-}
 /* The room stays put. Only a real handoff changes the two approved poses at a seat. */
 .table-ensemble { position: absolute; inset: 0; opacity: 0; transition: opacity .64s ease; pointer-events: none; }
-.at-table .gather-scene { opacity: 0; }
 .at-table .table-ensemble { opacity: 1; pointer-events: auto; }
 .at-table::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -1119,58 +1092,6 @@ button:disabled {
     transform: none;
   }
 }
-@keyframes owl-arrives {
-  0% {
-    opacity: 0;
-    transform: translate(245%, 8%) scale(0.16);
-  }
-  45% {
-    opacity: 1;
-    transform: translate(90%, -29%) scale(0.6) rotate(-7deg);
-  }
-  84% {
-    transform: translate(4%, -5%) scale(1.03);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes cat-arrives {
-  0% {
-    opacity: 0;
-    transform: translateX(435%) scale(0.82);
-  }
-  12% {
-    opacity: 1;
-  }
-  75% {
-    transform: translate(40%, -5%) scale(0.94);
-  }
-  94% {
-    transform: translateX(-2%) scale(1, 0.96);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes dog-arrives {
-  0% {
-    opacity: 0;
-    transform: translate(-38%, -77%) scale(0.15);
-  }
-  18% {
-    opacity: 1;
-  }
-  70% {
-    transform: translate(-6%, -24%) scale(0.62);
-  }
-  93% {
-    transform: translateY(-1%) scale(1.04, 0.95);
-  }
-  100% {
-    transform: none;
-  }
-}
 @media (max-width: 760px) {
   .reading-mast > div {
     gap: 14px;
@@ -1332,7 +1253,7 @@ button:disabled {
 @media (max-height: 650px) {
   .room-scene { height: clamp(104px, 20dvh, 146px); }
   /* When the keyboard shortens the window, keep the book on the table, not on the floor. */
-  .gather-scene, .table-ensemble { inset: 0 auto 0 50%; height: 100%; width: auto; max-width: 100%; aspect-ratio: 2.12; translate: -50% 0; }
+  .table-ensemble { inset: 0 auto 0 50%; height: 100%; width: auto; max-width: 100%; aspect-ratio: 2.12; translate: -50% 0; }
   .scene-label { top: 3px; left: 4px; font-size: 9px; }
 }
 @media (max-height: 500px) {
@@ -1366,7 +1287,7 @@ button:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-scene, .gather-scene, .table-ensemble, .bench-seat, .bench-seat::before, .bench-seat img, .seat-voice { transition: none; }
+  .room-scene, .table-ensemble, .bench-seat, .bench-seat::before, .bench-seat img, .seat-voice { transition: none; }
   .round-message[data-new="true"],
   .room-dialog[open],
   .shelf-dialog[open],

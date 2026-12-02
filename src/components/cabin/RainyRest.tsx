@@ -33,8 +33,8 @@ export function RainyRest({ onBack }: { onBack: () => void }) {
     <section
       className="rainy-rest"
       aria-label="雨夜的小屋"
-      style={{ backgroundImage: `url("${art.rainy}")` }}
     >
+      <img className="stage-art" src={art.rainy} alt="" />
       <div className="rain-window" aria-hidden="true" />
       <div className="fire-glow" aria-hidden="true" />
       <div className="rest-controls">

@@ -112,8 +112,7 @@ export function CabinModal({
     closing.current = window.setTimeout(onClose, 320);
   }
   useEffect(() => () => clearTimeout(closing.current), []);
-  const [settled, setSettled] = useState(!!room?.turns.length || !!reduced),
-    [cardOpen, setCardOpen] = useState(!!room?.committed && !room?.conversation);
+  const [cardOpen, setCardOpen] = useState(!!room?.committed && !room?.conversation);
   const entry = useRef<HTMLInputElement>(null);
   const [addressNotice, setAddressNotice] = useState("");
   const [nudgedPet, setNudgedPet] = useState<Speaker | null>(null);
@@ -130,15 +129,6 @@ export function CabinModal({
     composing = useRef(false);
   const thread = useThreadScroll(room?.turns);
   const flowId = useId();
-  useEffect(() => {
-    if (settled) return;
-    if (reduced) {
-      setSettled(true);
-      return;
-    }
-    const timer = setTimeout(() => setSettled(true), 2320);
-    return () => clearTimeout(timer);
-  }, [settled, reduced]);
   const r = room?.result,
     turns = room?.turns,
     started = !!turns?.length,
@@ -176,7 +166,7 @@ export function CabinModal({
       </>
     );
   }
-  const inputs = !!room && settled && !leaving;
+  const inputs = !!room && !leaving;
   function address(pet: Speaker) {
     if (!inputs || composing.current) return;
     const salutation = Object.values(names)
@@ -248,7 +238,7 @@ export function CabinModal({
           alive={!!onSticker}
           nudgedPet={nudgedPet}
           speaker={turns?.at(-1)?.speaker}
-          settled={settled}
+          rest={rest}
           onAddress={address}
         />
         <div className="room-context">
@@ -434,12 +424,7 @@ export function CabinModal({
           </div>
         </div>
         <footer className="room-footer">
-          {!settled ? (
-            <button className="room-continue" onClick={() => setSettled(true)}>
-              跳过入场 <ArrowRight size={17} />
-            </button>
-          ) : (
-            room && (
+          {room && (
               <>
                 {article && !readerLed && !started && (
                   <button
@@ -590,7 +575,6 @@ export function CabinModal({
                   </button>
                 </form>
               </>
-            )
           )}
         </footer>
       </div>

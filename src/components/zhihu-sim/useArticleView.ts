@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { answersFor, hotQuestions, readingItems, searchReading } from "@/lib/reading-samples";
+import { answersFor, knownTopics, readingItems, searchReading } from "@/lib/hot-feed-data";
 import { editorialCatalog } from "@/lib/public-exhibit";
 import type { ZhihuItem } from "@/types";
 
@@ -43,7 +43,7 @@ export function useArticleView() {
     const restore = () => {
       const params = new URLSearchParams(location.search);
       const id = params.get("sample");
-      const topic = hotQuestions.find(q => q.id === params.get("topic"));
+      const topic = knownTopics.find(q => q.id === params.get("topic"));
       const item = readingItems.find(s => s.id === id);
       const term = queries.current.get(history.state?.frQuery);
       void show(item ? { kind: "sample", item } : topic ? { kind: "topic", title: topic.title } : term ? { kind: "search", term } : { kind: "home" });
@@ -56,7 +56,7 @@ export function useArticleView() {
     next.searchParams.delete("sample"); next.searchParams.delete("topic"); next.hash = "";
     const state = { ...history.state }; delete state.frQuery;
     if (view.kind === "sample") next.searchParams.set("sample", view.item.id);
-    if (view.kind === "topic") next.searchParams.set("topic", hotQuestions.find(q => q.title === view.title)!.id);
+    if (view.kind === "topic") next.searchParams.set("topic", knownTopics.find(q => q.title === view.title)!.id);
     if (view.kind === "search") {
       const key = crypto.randomUUID(); queries.current.set(key, view.term);
       if (queries.current.size > 24) queries.current.delete(queries.current.keys().next().value!);
@@ -66,6 +66,6 @@ export function useArticleView() {
     void show(view); window.scrollTo({ top: 0 });
   }
   return { ...sheet, home: () => navigate({ kind: "home" }), openSample: (item: ZhihuItem) => navigate({ kind: "sample", item }),
-    openHot: (q: {id: string; title: string; url: string}) => navigate(hotQuestions.some(t => t.url === q.url) ? {kind: "topic", title: q.title} : {kind: "search", term: q.title}),
+    openHot: (q: {id: string; title: string; url: string}) => navigate(knownTopics.some(t => t.url === q.url) ? {kind: "topic", title: q.title} : {kind: "search", term: q.title}),
     openQuestion: (q: string) => { if (q.trim()) navigate({ kind: "search", term: q.trim() }); } };
 }

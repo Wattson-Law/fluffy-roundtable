@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import { ArrowUpRight, BookOpen, Bookmark, Library } from "lucide-react";
 import { CabinModal } from "@/components/cabin/CabinModal";
+import { NuonuoDiaryDock } from "@/components/companion/NuonuoDiaryDock";
 import { KanshanDock } from "@/components/companion/KanshanDock";
 import { PartnerGuide } from "@/components/companion/PartnerGuide";
 import { ListeningDesk } from "@/components/companion/ListeningDesk";
@@ -59,7 +60,8 @@ import { readingForRoom } from "@/lib/table-reading";
 import { localDateKey, getDiaryDays, upsertTodayDiary, clipToToday } from "@/lib/storage";
 import { art } from "@/lib/art";
 import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
-import { readingItems, sampleRound } from "@/lib/reading-samples";
+import { catalogRound, readingItems } from "@/lib/hot-feed-data";
+import { sampleRound } from "@/lib/reading-samples";
 import type {
   HotItem,
   JournalEntry,
@@ -140,6 +142,7 @@ export default function Home() {
   useEffect(() => {
     if (thoughtEditing) pauseDesk();
   }, [thoughtEditing, pauseDesk]);
+  const [quoteCount, setQuoteCount] = useState(0);
   function currentQuote(memories: Book["memories"]) {
     return quoted && quoted.key === key && memories?.some(m => m.id === quoted.memory.id &&
       m.sourceTurn === quoted.memory.sourceTurn && m.label === quoted.memory.label) ? quoted : null;
@@ -148,7 +151,9 @@ export default function Home() {
   const draft = quoteDraft?.value ?? (key ? (drafts[key] ?? "") : "");
   useEffect(() => {
     function sync() {
-      setDayCount(getDiaryDays().length);
+      const days = getDiaryDays();
+      setDayCount(days.length);
+      setQuoteCount(days.find(d => d.date === localDateKey())?.clips?.length ?? 0);
       setHistory(getHistory());
       setRecentCount(getTrail().length);
       setJournal(getJournal());
@@ -262,12 +267,12 @@ export default function Home() {
     if (overlay === "cabin")
       requestAnimationFrame(() => {
         if (document.activeElement === document.body)
-          document.querySelector<HTMLButtonElement>(".window-pet")?.focus({ preventScroll: true });
+          document.querySelector<HTMLButtonElement>(".window-dock .window-pet")?.focus({ preventScroll: true });
       });
   }
   async function analyze(t: Room, openGuide = false) {
-    if (t.context.at(-1)?.origin === "sample") {
-      const result = sampleRound(t.context);
+    const result = t.context.at(-1)?.origin === "sample" ? sampleRound(t.context) : catalogRound(t.context);
+    if (result) {
       updateBook((b) => {
         const prepared = withResult(
           b,
@@ -478,7 +483,7 @@ export default function Home() {
                   readerActive={!overlay}
                 />
               ) : (
-                <CommunityFeed tab={feedTab} hot={hot}
+                <CommunityFeed tab={feedTab}
                   readUrls={new Set(history.map(t => t.url))} onHot={openHot} onSample={openSample} />
               )}
             </div>
@@ -537,10 +542,13 @@ export default function Home() {
           </div>
         </main>
         {!overlay && (
+          <>
           <KanshanDock
             afterglow={justCommitted}
             count={recentCount}
             onOpen={() => openRoom()}
+          />
+          <NuonuoDiaryDock count={quoteCount} onOpen={() => setOverlay("journal")}
             invited={!!book.pending}
             onDismiss={() => updateBook(dismissNote)}
             onNote={() => {
@@ -551,6 +559,7 @@ export default function Home() {
               openRoom([], target);
             }}
           />
+          </>
         )}
         {overlay === "cabin" && (
           <CabinModal

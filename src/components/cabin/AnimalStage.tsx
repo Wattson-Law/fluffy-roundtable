@@ -7,27 +7,6 @@ import { art } from "@/lib/art";
 import { names, type Turn } from "@/lib/companion";
 import type { CuratedSource, QuoteRef, Speaker } from "@/types";
 
-function Entrance({ settled }: { settled: boolean }) {
-  const [ms, setMs] = useState(0);
-  useEffect(() => {
-    if (settled) return;
-    const start = performance.now();
-    const id = setInterval(() => setMs(performance.now() - start), 110);
-    return () => clearInterval(id);
-  }, [settled]);
-  function frame(start: number, end: number) {
-    return settled || ms >= end ? 3 : [0, 1, 2, 1][Math.max(0, Math.floor((ms - start) / 115)) % 4];
-  }
-  return (
-    <div className={"gather-scene " + (settled ? "at-rest" : "arriving")} aria-hidden="true">
-      <img className="room-table" src={art.roundTable} alt="" />
-      <img className="room-host" src={art.ink[0]} alt="" />
-      <img className="arr-owl" src={art.entry.owl[frame(340, 1690)]} alt="" />
-      <img className="arr-cat" src={art.entry.cat[frame(610, 1880)]} alt="" />
-      <img className="arr-dog" src={art.entry.dog[frame(870, 2180)]} alt="" />
-    </div>
-  );
-}
 // Seats never change keys: a handoff changes the pose in place, not the cast of the room.
 const seats: Speaker[] = ["owl", "purr_cat", "kanshan", "shiba"];
 
@@ -35,16 +14,24 @@ export function RoomScene({
   alive,
   speaker,
   nudgedPet,
-  settled,
+  rest,
   onAddress,
 }: {
   alive: boolean;
   nudgedPet: Speaker | null;
   speaker?: Turn["speaker"];
-  settled: boolean;
+  rest: boolean;
   onAddress: (pet: Speaker) => void;
 }) {
   const reduced = useReducedMotion();
+  const [finished, setFinished] = useState(false);
+  const play = alive && !rest && !reduced && !finished;
+  useEffect(() => {
+    if (rest) setFinished(true);
+    if (!play) return;
+    const timer = window.setTimeout(() => setFinished(true), 4500);
+    return () => clearTimeout(timer);
+  }, [play, rest]);
   const label = !speaker
     ? "伙伴入座"
     : speaker === "user"
@@ -52,25 +39,22 @@ export function RoomScene({
       : `${names[speaker]} · 接话`;
   return (
     <div
-      className={`room-scene ${alive ? "alive-stage" : ""} ${settled || speaker ? "at-table" : "is-gathering"}`}
-      style={{
-        backgroundImage: `url("${alive && (settled || speaker) ? art.afternoon : art.room}")`,
-      }}
+      className={`room-scene at-table ${alive ? "alive-stage" : ""}`}
+      style={alive ? undefined : {backgroundImage: `url("${art.room}")`}}
       role="group"
       aria-label={!speaker ? "看山在桌边，伙伴们来到小屋" : `四位伙伴同桌。${label}`}
     >
-      {(!alive || !speaker || speaker === "user") && (
-        <span className="scene-label" data-speaker={speaker ?? "gather"} aria-hidden="true">
-          <i />
-          {label}
+      {alive && <img className="stage-art" src={art.afternoon} alt="" />}
+      {alive && !reduced && !rest && <video className="stage-art arrival-film" data-playing={play}
+        src={art.arrival} poster={art.arrivalPoster} muted playsInline autoPlay preload="auto"
+        onEnded={() => setFinished(true)} onError={() => setFinished(true)} aria-hidden="true" />}
+      {(play || !speaker || speaker === "user") && (
+        <span className="scene-label" data-speaker={speaker ?? "gather"}>
+          <i />{play ? "伙伴陆续入座…" : !speaker ? "伙伴已入座" : label}
         </span>
       )}
-      <Entrance settled={settled || !!speaker || !!reduced} />
-      <div
-        className="table-ensemble"
-        inert={!settled && !speaker}
-        aria-hidden={!settled && !speaker}
-      >
+      {play && <button className="stage-skip" onClick={() => setFinished(true)}>跳过</button>}
+      <div className="table-ensemble">
         {seats.map((pet) => (
           <button
             type="button"

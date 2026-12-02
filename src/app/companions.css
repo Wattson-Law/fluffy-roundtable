@@ -181,14 +181,6 @@
   left: 0;
   bottom: 12%;
 }
-.dock-cat {
-  position: absolute;
-  bottom: 13%;
-  right: 3%;
-  width: 47%;
-  height: 67%;
-  object-fit: contain;
-}
 .pet-rail {
   bottom: 9%;
   height: 12%;
@@ -1022,7 +1014,7 @@
 .hot-reading-list .zh-card:hover {
   border-color: #d9b48a;
 }
-.window-pet:after {
+.window-pet:after, .diary-pet:after {
   content: "";
   position: absolute;
   left: 0;
@@ -1071,20 +1063,6 @@
   }
   .stamp-row img { grid-row: span 2; }
   .reading-feed:has(.reader-article) { padding-bottom: 180px; }
-  .window-dock {
-    inset: auto 0 0;
-    flex-direction: row;
-    align-items: center;
-    justify-content: end;
-    gap: 10px;
-    min-height: 80px;
-    padding: 2px 12px max(4px, env(safe-area-inset-bottom));
-    background: var(--card-paper);
-    border-top: 1px solid var(--edge);
-  }
-  .window-dock .window-pet { width: 100px; height: 76px; flex: none; }
-  .window-dock .window-toast { margin-right: auto; max-width: calc(100% - 110px); }
-  .window-dock .cat-note { margin-right: auto; }
   .reading-main { padding-bottom: 110px; }
   html { scroll-padding-bottom: 100px; }
 }
@@ -1098,9 +1076,61 @@
 
 /* On the plaza, the window sill gets its own strip below the side shelves. */
 @media (min-width: 901px) {
-  .reading-app:has(.community-feed) .window-dock { flex-direction: row; align-items: center; gap: 10px; }
-  .reading-app:has(.community-feed) .window-pet { width: clamp(130px, 13vw, 180px); height: 128px; }
-  .reading-app:has(.community-feed) .window-toast { max-width: clamp(140px, 14vw, 190px); }
   .reading-app:has(.community-feed) .reading-side { max-height: max(220px, calc(100dvh - 380px)); overflow-y: auto; scrollbar-width: thin; }
   .reading-side .roster-row { margin-block: 3px; }
 }
+
+/* The two sills belong to different reading tools. Keep their hit areas in the margins. */
+.window-dock, .diary-dock {
+  position: fixed; z-index: 30; bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: row; align-items: end; gap: 5px; pointer-events: none;
+}
+.window-dock { right: max(12px, env(safe-area-inset-right)); }
+.diary-dock { left: max(12px, env(safe-area-inset-left)); }
+.diary-dock > *, .window-dock > * { pointer-events: auto; }
+.window-pet, .diary-pet { position: relative; width: 95px; height: 94px; flex: none; }
+.window-pet .pet-ink, .diary-pet > img {
+  position: absolute; left: 3%; bottom: 13%; width: 94%; height: 87%; object-fit: contain;
+}
+.diary-pet { filter: drop-shadow(0 4px 6px #57452a1f); }
+.pet-caption { right: 50%; transform: translateX(50%); white-space: nowrap; font-weight: 650; }
+.pet-caption b { color: #835b35; border-radius: 20px; background: #f6ead2; padding: 0 4px; }
+.dock-guide { width: 132px; margin: 0 0 13px; padding: 9px 12px; font-size: 11px; }
+.dock-guide strong { font-size: 11px; color: var(--forest); }
+.dock-guide p { margin: 3px 0; }
+.dock-guide .toast-enter { font-size: 11px; }
+.diary-dock .cat-note { position: absolute; left: 0; bottom: 100%; }
+@media (min-width: 1261px) {
+  .reading-main { width: calc(100% - 490px); padding-inline: 0; }
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  .reading-main { padding-inline: 112px; }
+}
+/* On smaller screens keep the action, not a pair of text balloons over the feed. */
+@media (max-width: 1260px) {
+  .dock-guide { width: auto; margin: 0 0 12px; padding: 0; border-radius: 20px; }
+  .dock-guide :is(strong, p, .toast-close) { display: none; }
+  .dock-guide .toast-enter { display: block; margin: 0; padding: 7px; white-space: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1260px) {
+  .window-dock, .diary-dock { flex-direction: column; align-items: center; }
+  .diary-dock .dock-guide { order: -1; }
+  .dock-guide { margin: 0; }
+}
+@media (max-width: 760px) {
+  .window-pet, .diary-pet { width: clamp(48px, calc(50vw - 102px), 84px); height: 68px; }
+  .reading-main { padding-bottom: 110px; }
+  html { scroll-padding-bottom: 96px; }
+  .window-dock, .diary-dock { bottom: max(7px, env(safe-area-inset-bottom)); }
+  .reading-app:has(.diary-dock)::after { content: ''; position: fixed; inset: auto 0 0; height: calc(76px + env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); background: var(--card-paper); z-index: 29; pointer-events: none; }
+}
+
+.room-scene, .room-scene.at-table { height: clamp(214px,31dvh,286px); }
+.stage-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; pointer-events: none; }
+.arrival-film { opacity: 0; transition: opacity 280ms ease; }
+.arrival-film[data-playing="true"] { opacity: 1; }
+.stage-skip { position: absolute; z-index: 8; right: 8px; top: 7px; padding: 4px 10px; border-radius: 20px; background: #fffaf0e8; color: #644e38; font-size: 11px; }
+.alive-stage .table-ensemble { inset: 0; width: 100%; max-width: none; aspect-ratio: auto; translate: none; }
+.alive-stage.at-table .bench-seat:is([data-speaker="owl"],[data-speaker="kanshan"]) { height: calc(74% + 10px); }
+@media (max-width: 760px) { .room-scene, .room-scene.at-table { height: clamp(176px,24dvh,220px); } }
+@media (max-height: 540px) { .room-scene, .room-scene.at-table { height: 82px; } }

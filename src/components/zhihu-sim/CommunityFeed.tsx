@@ -1,21 +1,22 @@
 "use client";
 import { ArrowUpRight, Check } from "lucide-react";
 import { HotFeedList } from "./HotFeedList";
-import { hotQuestions, sampleItems } from "@/lib/reading-samples";
+import { hotQuestions } from "@/lib/hot-feed-data";
+import { sampleItems } from "@/lib/reading-samples";
 import type { HotItem, ZhihuItem } from "@/types";
 
 /** The feed never records an impression as a read or derives an interest from its filter. */
-export function CommunityFeed({ tab, hot, readUrls, onHot, onSample }: {
+export function CommunityFeed({ tab, readUrls, onHot, onSample }: {
   tab: "hot" | "editors";
-  hot: HotItem[]; readUrls: Set<string>;
+  readUrls: Set<string>;
   onHot: (item: HotItem) => void; onSample: (item: ZhihuItem) => void;
 }) {
   return (
     <section className="community-feed" aria-label="阅读信息流">
       <header className="feed-heading">
-        <b>{tab === "hot" ? "热榜" : "编辑推荐"}</b>
+        <b>{tab === "hot" ? "今日知乎热榜" : "编辑推荐"}</b>
       </header>
-      {tab === "hot" ? <HotFeedList items={hot.length ? hot : hotQuestions} onOpen={onHot} /> : <>
+      {tab === "hot" ? <HotFeedList items={hotQuestions} onOpen={onHot} /> : <>
         <div className="editorial-stream sample-shelf">
           {sampleItems.slice().reverse().map(item => <article className="community-story" key={item.id}>
             <div className="story-meta"><span className="byline-dot" aria-hidden="true">阅</span>{item.author}<i />{item.category}</div>

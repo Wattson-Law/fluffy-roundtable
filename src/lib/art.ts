@@ -26,18 +26,6 @@ import cat from "../../docs/visual-target-v6.1/source/assets/对话/cat1.webp";
 import owl from "../../docs/visual-target-v6.1/source/assets/对话/owl1.webp";
 import dog from "../../docs/visual-target-v6.1/source/assets/对话/dog1.webp";
 import fox from "../../docs/visual-target-v6.1/source/assets/对话/fox1.webp";
-import c0 from "../../docs/visual-target-v6.1/source/assets/入场/runcat0.webp";
-import c1 from "../../docs/visual-target-v6.1/source/assets/入场/runcat1.webp";
-import c2 from "../../docs/visual-target-v6.1/source/assets/入场/runcat2.webp";
-import c3 from "../../docs/visual-target-v6.1/source/assets/入场/runcat3.webp";
-import d0 from "../../docs/visual-target-v6.1/source/assets/入场/rundog0.webp";
-import d1 from "../../docs/visual-target-v6.1/source/assets/入场/rundog1.webp";
-import d2 from "../../docs/visual-target-v6.1/source/assets/入场/rundog2.webp";
-import d3 from "../../docs/visual-target-v6.1/source/assets/入场/rundog3.webp";
-import o0 from "../../docs/visual-target-v6.1/source/assets/入场/runowl0.webp";
-import o1 from "../../docs/visual-target-v6.1/source/assets/入场/runowl1.webp";
-import o2 from "../../docs/visual-target-v6.1/source/assets/入场/runowl2.webp";
-import o3 from "../../docs/visual-target-v6.1/source/assets/入场/runowl3.webp";
 import reading from "../../assets/action-poses/v1/poses/liukanshan-reading.png";
 import sleeping from "../../assets/action-poses/v1/poses/ginger-cat-sleeping.png";
 import thinking from "../../assets/action-poses/v1/poses/owl-thinking.png";
@@ -48,6 +36,8 @@ import type { StickerId } from "./sticker-pack";
 const companionBase = `${publicExhibit ? "." : ""}/companions`;
 export const stickerArt = (id: StickerId) => `${companionBase}/stickers/${id}.webp`;
 export const art = {
+  arrival: `${companionBase}/cabin-arrival.mp4`,
+  arrivalPoster: `${companionBase}/cabin-arrival-poster.webp`,
   afternoon: `${companionBase}/afternoon-cabin-stage.webp`,
   rainy: `${companionBase}/rainy-night-stage.webp`,
   room: room.src,
@@ -63,9 +53,4 @@ export const art = {
   resting: { purr_cat: catRest.src, owl: owlRest.src, shiba: dogRest.src, kanshan: foxRest.src },
   portrait: { purr_cat: cat.src, owl: owl.src, shiba: dog.src, kanshan: fox.src },
   actions: { purr_cat: sleeping.src, owl: thinking.src, shiba: laughing.src, kanshan: looking.src },
-  entry: {
-    cat: [c0, c1, c2, c3].map((i) => i.src),
-    dog: [d0, d1, d2, d3].map((i) => i.src),
-    owl: [o0, o1, o2, o3].map((i) => i.src),
-  },
 };

@@ -38,7 +38,7 @@ if(Object.keys(compiled.metafile.inputs).some(p=>/(?:^|[/\\])(?:app[/\\]api|lib[
 const styleText=(await Promise.all(['globals.css','reading-room.css','community-feed.css','companions.css'].map(p=>readFile(src('src/app/'+p),'utf8')))).join('\n');
 const {css}=await postcss([tailwind(src('tailwind.config.ts')),prefix]).process(styleText,{from:src('src/app/globals.css')});
 await writeFile(out('app/assets/base.css'),css);
-const policy = `default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
+const policy = `default-src 'none'; script-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
 const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${policy}">`;
 await writeFile(out('index.html'),`<!doctype html><html lang="zh-CN"><head>${head}<link rel="icon" href="./media/fox.webp"><meta name="description" content="逛热榜，读不同人的回答。把在意的一句带到窗边，和看山、糯糯、圆咕、摇摇聊聊。"><title>毛茸茸圆桌 · 窗边阅读与伙伴陪伴</title><link rel="stylesheet" href="./app/assets/base.css"><link rel="stylesheet" href="./app/assets/room.css"><script defer src="./app/assets/room.js"></script></head><body class="font-sans antialiased"><div id="window-seat"></div><noscript>阅读与互动需要 JavaScript。<a href="./roadshow.html">查看产品路演</a>也能观看演示影片。</noscript></body></html>`);
 // Preserve older /app/?sample=... bookmarks on project Pages and custom domains, without a second store or app.
