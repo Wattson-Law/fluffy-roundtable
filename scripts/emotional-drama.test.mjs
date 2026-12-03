@@ -120,7 +120,7 @@ test("线上单请求多宠接力：解析 replies[]，放宽 max_tokens，保�
     },
     (body) => (sent = body),
   );
-  assert.equal(sent.max_tokens, 700);
+  assert.equal(sent.max_tokens, 900);
   assert.ok(Array.isArray(result.replies));
   assert.equal(result.replies.length, 3);
   assert.equal(result.speaker, "shiba");

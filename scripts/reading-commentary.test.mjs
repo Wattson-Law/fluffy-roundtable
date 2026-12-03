@@ -183,7 +183,7 @@ test("requestPetReply：共读轮解析 2 只接力，放宽 max_tokens，reply 
       { speaker: "owl", text: "原句只给了结论，没摊开代价。把选择和命运分开，这账才算得清。你更心疼哪一头？", sticker: "yuangu_smirk" },
     ],
   }, (b) => (sent = b));
-  assert.equal(sent.max_tokens, 700);
+  assert.equal(sent.max_tokens, 900);
   assert.ok(Array.isArray(result.replies));
   assert.equal(result.replies.length, 2);
   assert.equal(new Set(result.replies.map((r) => r.speaker)).size, 2);
@@ -269,13 +269,13 @@ test("petMessages：避风塘求知提问走 coRead，注入真实干货，提�
   const digest = payload["小动物刚翻完这篇知乎帖整理出的干货"];
   assert.ok(digest, "coRead 轮应注入避风塘真实干货");
   for (const kw of ["蒜酥", "豆豉", "面包糠"]) assert.ok(digest.includes(kw), `干货应含 ${kw}`);
-  // 正向引导：有主意、正面直答、绝不反问甩锅、收尾落地、放宽到 180 字。
+  // 正向引导：有主意、正面直答、绝不反问甩锅、收尾落地、放宽到 220 字。
   assert.match(sys.content, /有主意/);
   assert.match(sys.content, /正面直答/);
   assert.match(sys.content, /绝不把问题反问甩回给读者/);
   assert.match(sys.content, /最后一条/);
   assert.match(sys.content, /陈述句/);
-  assert.match(sys.content, /180/);
+  assert.match(sys.content, /220/);
   assert.doesNotMatch(sys.content, /≤ 120|邀请读者表态|你更心疼哪一头/);
   // 共读贴纸可选集只有轻松/好奇/机智档，愤怒拍桌与心疼递纸都不在列。
   assert.match(sys.content, /yaoyao_curious/);
@@ -398,4 +398,230 @@ test("离线池外话题提问物理缺省：没有干货就不硬编，回落�
   const unknown = { title: "一个完全没入库的新问题？", excerpt: "这是某篇陌生文章的首句。" };
   const r = offlineAsk("为什么会出现这种情况？", unknown);
   assert.equal(r.replies, undefined);
+});
+
+// ---------------------------------------------------------------------------
+// V3.6 回归：宠物互相点名必接话（共读 2～3 宠接力）+ 荐帖卡片绝不放空炮。
+// 线上实测翻车：读者问「你们怎么看的」→ 圆咕先答 → 摇摇喊「糯糯你看…」→ 轮次结束，
+// 糯糯全程没说话；非看山角色替看山喊「咱点开一块读」却没挂任何卡片；
+// 聊京东外卖仅因「信任」泛词误推转转回收 RTX5090。
+// ---------------------------------------------------------------------------
+
+const jdTopic = hotSnapshot.topics.find((t) => /京东/.test(t.title));
+const jdTitle = jdTopic.title;
+const jdReading = {
+  title: jdTitle,
+  excerpt: jdTopic.answers[0].contentText.split(/(?<=[。！？])|\n/u)[0].slice(0, 160),
+};
+const jdGroupQuestion = "你们怎么看的";
+const jdPacket = { mode: "reader", reading: jdReading, turns: [{ speaker: "user", text: jdGroupQuestion }] };
+const zzTopic = hotSnapshot.topics.find((t) => /转转/.test(t.title));
+
+test("V3.6 coReadSystem：2～3 只接力、互相点名必接话、看山亲自出场才荐帖、3 宠 few-shot", () => {
+  assert.equal(planPetTurn(jdPacket).coRead, true);
+  const [sys, user] = petMessages(jdPacket);
+  // 放宽到 2～3 只、总字数 220、末行 JSON 2～3 条。
+  assert.match(sys.content, /2～3 只/);
+  assert.match(sys.content, /220/);
+  assert.match(sys.content, /2～3 条/);
+  // 正向编排：点名必接话，收口不喊缺席伙伴。
+  assert.match(sys.content, /互相点名必接话/);
+  assert.match(sys.content, /被点名/);
+  assert.match(sys.content, /没出场的伙伴/);
+  // 看山亲自出场才荐帖，其他伙伴不替看山放空炮。
+  assert.match(sys.content, /看山亲自出场/);
+  assert.match(sys.content, /不替看山喊/);
+  // 新增 3 宠 few-shot：圆咕拆账 → 摇摇喊糯糯 → 糯糯亲自接腔收口。
+  assert.match(sys.content, /示例三/);
+  const fewShots = sys.content
+    .split("\n")
+    .filter((l) => l.trim().startsWith('{"replies"'))
+    .map((l) => JSON.parse(l));
+  const three = fewShots.find((o) => o.replies.length === 3);
+  assert.ok(three, "应有 3 宠 few-shot 示例");
+  assert.deepEqual(three.replies.map((r) => r.speaker), ["owl", "shiba", "purr_cat"]);
+  assert.equal(new Set(three.replies.map((r) => r.speaker)).size, 3);
+  assert.match(three.replies[1].text, /糯糯你看/);
+  assert.deepEqual(three.replies.map((r) => r.sticker), ["yuangu_smirk", "yaoyao_curious", "nuonuo_listen"]);
+  assert.ok(!/[？?]/.test(three.replies.map((r) => r.text).join("")), "3 宠示例零反问");
+  // 保留避风塘 2 宠示例，petMessages 正常递出桌上原句。
+  assert.match(sys.content, /避风塘/);
+  assert.ok(fewShots.some((o) => o.replies.length === 2));
+  assert.deepEqual(JSON.parse(user.content).桌上原句, jdReading);
+});
+
+test("V3.6 requestPetReply：coRead 保留 3 只不同宠物接力，max_tokens 900，reply===replies[0]", async () => {
+  let sent;
+  const result = await ask(jdPacket, {
+    replies: [
+      { speaker: "owl", text: "外卖是存量红海，只认价格，烧钱买不来忠诚。7FRESH、京喜拼拼一年就凉，京东缺的不是钱，是把钱花对地方的能力。", sticker: "yuangu_smirk" },
+      { speaker: "shiba", text: "糯糯你看他这账算得多冷，可美团先打上门，京东这500亿是拿肉换口气，不全是白烧。", sticker: "yaoyao_curious" },
+      { speaker: "purr_cat", text: "我倒是替咱们点外卖的捏把汗，巨头打架撒补贴听着热闹，最后羊毛还不是从哪儿找补回来，先把眼前优惠薅到手再说。", sticker: "nuonuo_listen" },
+    ],
+  }, (b) => (sent = b));
+  assert.equal(sent.max_tokens, 900);
+  assert.ok(Array.isArray(result.replies));
+  assert.equal(result.replies.length, 3, "3 只不同宠物不再被截成 2 只");
+  assert.equal(new Set(result.replies.map((r) => r.speaker)).size, 3);
+  assert.equal(result.speaker, result.replies[0].speaker);
+  assert.equal(result.text, result.replies[0].text);
+  // 糯糯本轮在场：摇摇对她的点名原样保留，且第三条正是糯糯亲自接腔。
+  assert.match(result.replies[1].text, /糯糯你看/);
+  assert.equal(result.replies[2].speaker, "purr_cat");
+});
+
+test("V3.6 sanitizeDanglingPetCue：句首/句尾悬空点名缺席糯糯被平滑清理，完整观点保留", async () => {
+  // 句首呼唤缺席者：「糯糯你看他这账算得多冷…」→「你看他这账算得多冷…」。
+  const lead = await ask(jdPacket, {
+    replies: [
+      { speaker: "owl", text: "外卖是存量红海，烧钱买不来忠诚，京东缺的是把钱花对地方的能力。", sticker: "yuangu_smirk" },
+      { speaker: "shiba", text: "糯糯你看他这账算得多冷，可美团先打上门，京东这500亿是拿肉换口气，不全是白烧。", sticker: "yaoyao_curious" },
+    ],
+  });
+  assert.equal(lead.replies.length, 2);
+  assert.ok(!lead.replies[1].text.includes("糯糯"), "缺席糯糯的句首点名应被清掉");
+  assert.match(lead.replies[1].text, /^你看他这账算得多冷/);
+  assert.match(lead.replies[1].text, /不全是白烧。$/);
+  // 句尾追问缺席者：「…不全是白烧，糯糯你说是不是？」→ 裁掉悬空尾巴补句号。
+  const tail = await ask(jdPacket, {
+    replies: [
+      { speaker: "owl", text: "外卖是存量红海，烧钱买不来忠诚。", sticker: "yuangu_smirk" },
+      { speaker: "shiba", text: "可美团先打上门，京东这500亿是拿肉换口气，不全是白烧，糯糯你说是不是？", sticker: "yaoyao_curious" },
+    ],
+  });
+  assert.ok(!tail.replies[1].text.includes("糯糯"), "缺席糯糯的句尾点名应被清掉");
+  assert.match(tail.replies[1].text, /不全是白烧。$/);
+  assert.ok(!/[？?]/.test(tail.replies[1].text), "悬空追问裁掉后不留问号");
+  assert.ok(chars(tail.replies[1].text) > 10, "绝不裁成空串/残句");
+  assert.equal(tail.text, tail.replies[0].text);
+});
+
+test("V3.6 sanitizeDanglingPetCue：本轮已发言的糯糯被圆咕提起绝不误删", async () => {
+  const r = await ask(jdPacket, {
+    replies: [
+      { speaker: "purr_cat", text: "我倒是替咱们点外卖的捏把汗，补贴大战最后别从咱们身上找补。", sticker: "nuonuo_listen" },
+      { speaker: "shiba", text: "美团先打上门，京东这500亿是拿肉换口气，不全是白烧。", sticker: "yaoyao_curious" },
+      { speaker: "owl", text: "糯糯担心的没错，存量红海只认价格，烧钱买不来忠诚，先把账算清再撒钱。", sticker: "yuangu_smirk" },
+    ],
+  });
+  assert.equal(r.replies.length, 3);
+  assert.match(r.replies[2].text, /^糯糯担心的没错/, "在场伙伴被提起必须原样保留");
+});
+
+test("V3.6 stripNonKanshanPickTease：看山没出场，圆咕的空头荐帖句被裁掉，京东观点保留", async () => {
+  const r = await ask(jdPacket, {
+    replies: [
+      { speaker: "owl", text: "外卖是存量红海，只认价格，烧钱买不来忠诚。看山刚翻到篇转转回收RTX5090的帖子，讲的也是定价和信任这回事，咱点开一块读。", sticker: "yuangu_smirk" },
+      { speaker: "shiba", text: "可美团先打上门，京东这500亿是拿肉换口气，不全是白烧。", sticker: "yaoyao_curious" },
+    ],
+  });
+  assert.equal(r.replies.length, 2);
+  assert.ok(!r.replies[0].text.includes("看山刚翻到"), "空头荐帖句应被裁掉");
+  assert.ok(!r.replies[0].text.includes("咱点开一块读"));
+  assert.ok(!r.replies[0].text.includes("转转"));
+  assert.match(r.replies[0].text, /存量红海/);
+  assert.match(r.replies[0].text, /烧钱买不来忠诚。$/);
+  assert.equal(r.text, r.replies[0].text);
+  assert.ok(r.replies.every((x) => !x.recommendations), "没有看山就没有卡片，绝不放空炮");
+  // 看山亲自出场时荐帖照常挂载，完全不受影响。
+  const zzPacket = { mode: "reader", reading: jdReading, turns: [{ speaker: "user", text: "转转回收那事你们怎么看" }] };
+  assert.equal(planPetTurn(zzPacket).coRead, true);
+  const withK = await ask(zzPacket, {
+    replies: [
+      { speaker: "owl", text: "外卖是存量红海，烧钱买不来忠诚。", sticker: "yuangu_smirk" },
+      { speaker: "kanshan", text: "我在知乎给你找了几篇相关的帖子推荐，点下面咱一起读。", sticker: "kanshan_note" },
+    ],
+    referencedPostIds: [zzTopic.id],
+  });
+  const k = withK.replies.find((x) => x.speaker === "kanshan");
+  assert.ok(k.recommendations?.length >= 1, "看山在场时 attachPicks 照常挂卡");
+  assert.equal(k.recommendations[0].id, zzTopic.id);
+  assert.match(k.text, /点下面咱一起读/);
+});
+
+test("V3.6 hotStop 泛词：读京东外卖聊「定价和信任」不误推转转5090，明确实体仍精准命中", async () => {
+  const { recommendPicksForTurn } = await import("../src/lib/companion-picks.ts");
+  const vague = recommendPicksForTurn([{ speaker: "user", text: "定价和信任这回事" }], "neutral", jdTitle);
+  assert.deepEqual(vague, [], "泛词「信任」不应跨题误推转转回收 RTX5090");
+  const byName = recommendPicksForTurn([{ speaker: "user", text: "转转这次道歉有诚意吗" }], "neutral", jdTitle);
+  assert.equal(byName.length, 1);
+  assert.equal(byName[0].id, zzTopic.id);
+  const by5090 = recommendPicksForTurn([{ speaker: "user", text: "5090 回收报价到底怎么回事" }], "neutral", jdTitle);
+  assert.equal(by5090.length, 1);
+  assert.equal(by5090[0].id, zzTopic.id);
+  // 真实实体词仍精准命中：京东/外卖/避风塘/味精。
+  const jd = recommendPicksForTurn([{ speaker: "user", text: "京东外卖这账怎么算" }], "neutral");
+  assert.equal(jd.length, 1);
+  assert.equal(jd[0].id, jdTopic.id);
+  const bft = recommendPicksForTurn([{ speaker: "user", text: "避风塘到底放没放味精" }], "neutral");
+  assert.equal(bft.length, 1);
+  assert.ok(bft[0].title.includes("避风塘"));
+});
+
+test("V3.6 离线京东外卖「你们怎么看的」：3 宠接力，被摇摇点名的糯糯亲自接话收尾", () => {
+  const room = cabin.startThread(cabin.emptyBook(), `topic:${jdTopic.id}`, [trailItem(jdTopic.answers[0])], 1_800_000_000_000).threads[0];
+  const r = offlineAsk(jdGroupQuestion, jdReading, room);
+  assert.ok(Array.isArray(r.replies) && r.replies.length === 3, "应是 3 宠接力");
+  assert.deepEqual(r.replies.map((x) => x.speaker), ["owl", "shiba", "purr_cat"]);
+  assert.equal(r.speaker, r.replies[0].speaker);
+  assert.equal(r.text, r.replies[0].text);
+  // 摇摇点名糯糯 → 下一条就是糯糯亲自接腔。
+  assert.match(r.replies[1].text, /糯糯你看/);
+  assert.equal(r.replies[2].speaker, "purr_cat");
+  const joined = r.replies.map((x) => x.text).join("");
+  for (const kw of ["红海", "7FRESH", "京喜拼拼", "500亿", "美团"]) assert.ok(joined.includes(kw), `干货应含 ${kw}`);
+  assert.ok(closesWithStatement(r.replies.at(-1).text), "糯糯收尾必须是落地陈述句");
+  assert.ok(chars(joined) <= 220, `3 宠接力总字数 ${chars(joined)} 应 ≤220`);
+  for (const beat of r.replies) {
+    assert.ok(!beat.sticker || coReadStickers.has(beat.sticker), `非法共读贴纸 ${beat.sticker}`);
+    assert.notEqual(beat.sticker, "yaoyao_fierce");
+  }
+  // 收尾不喊本轮没出场的看山。
+  assert.ok(!/看山|刘看山/.test(r.replies.at(-1).text));
+});
+
+test("V3.6 全库 readingAnswerScripts：点名必接话、收尾不喊缺席宠物、零 yaoyao_fierce", () => {
+  const callNames = { purr_cat: ["糯糯"], shiba: ["摇摇"], owl: ["圆咕"], kanshan: ["看山", "刘看山"] };
+  const cases = [];
+  for (const topic of hotSnapshot.topics) {
+    const reading = { title: topic.title, excerpt: topic.answers[0].contentText.split(/(?<=[。！？])|\n/u)[0].slice(0, 160) };
+    const room = cabin.startThread(cabin.emptyBook(), `topic:${topic.id}`, [trailItem(topic.answers[0])], 1_800_000_000_000).threads[0];
+    for (const q of ["这到底怎么回事？", jdGroupQuestion]) cases.push([topic.id, reading, room, q]);
+  }
+  // 避风塘安全担忧档 + 情绪池通用干货兜底剧本也一并审计。
+  cases.push(["bft-worry", bftReading, bftRoom(), bftWorry]);
+  const pickTopic = picksSnapshot.topics[0];
+  const pickReading = { title: pickTopic.title, excerpt: pickTopic.answers[0].contentText.split(/(?<=[。！？])|\n/u)[0].slice(0, 160) };
+  const pickRoom = cabin.startThread(cabin.emptyBook(), `topic:${pickTopic.id}`, [trailItem(pickTopic.answers[0])], 1_800_000_000_000).threads[0];
+  cases.push([pickTopic.id, pickReading, pickRoom, "这到底怎么回事？"]);
+  let audited = 0;
+  for (const [id, reading, room, q] of cases) {
+    const r = offlineAsk(q, reading, room);
+    if (!r.replies) continue;
+    audited++;
+    const present = new Set(r.replies.map((x) => x.speaker));
+    assert.equal(present.size, r.replies.length, `${id} speaker 互不相同`);
+    for (let i = 0; i < r.replies.length; i++) {
+      const beat = r.replies[i];
+      assert.notEqual(beat.sticker, "yaoyao_fierce", `${id} 零愤怒贴纸`);
+      assert.ok(!beat.sticker || coReadStickers.has(beat.sticker), `${id} 非法共读贴纸 ${beat.sticker}`);
+      // 点名必接话：本条呼唤式叫了某位伙伴，下一条必须正是那位亲自接腔。
+      for (const [sp, aliases] of Object.entries(callNames)) {
+        if (sp === beat.speaker) continue;
+        const called = aliases.some((n) => new RegExp(`${n}(?:你|快看|来|倒是|快说)`).test(beat.text));
+        if (called) {
+          assert.ok(present.has(sp), `${id} 喊了缺席的 ${aliases[0]}`);
+          assert.equal(r.replies[i + 1]?.speaker, sp, `${id} 点名 ${aliases[0]} 后下一条必须是那位接话`);
+        }
+      }
+    }
+    // 最后一条不喊任何本轮没出场的宠物，且是落地陈述句。
+    const lastText = r.replies.at(-1).text;
+    for (const [sp, aliases] of Object.entries(callNames)) {
+      if (present.has(sp)) continue;
+      for (const n of aliases) assert.ok(!lastText.includes(n), `${id} 收尾喊了缺席的 ${n}`);
+    }
+    assert.ok(closesWithStatement(lastText), `${id} 收尾必须是落地陈述句`);
+  }
+  assert.ok(audited >= 10, `应审计到足够多的剧本接力，实际 ${audited}`);
 });

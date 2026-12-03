@@ -77,6 +77,52 @@ function attachPicks(
   return replies.map((r) => (r.speaker === "kanshan" ? { ...r, recommendations: chosen } : r));
 }
 
+// V3.6 兜底①：点名必接话的最后一道防线。本轮没出场的伙伴绝不被悬空喊话——
+// 句首呼唤缺席者（「糯糯你看…」）平滑改成对读者/同桌说；句尾追问缺席者（「，糯糯你说是不是？」）
+// 裁掉悬空尾巴、保留前面完整观点并补句号。本轮已发言的伙伴被提起（「糯糯担心的没错」）原样保留，绝不误伤。
+const PET_CALL_NAMES: Record<Speaker, string> = {
+  purr_cat: "糯糯",
+  shiba: "摇摇",
+  owl: "圆咕",
+  kanshan: "刘看山|看山",
+};
+function sanitizeDanglingPetCue(replies: PetReply[]): PetReply[] {
+  const present = new Set(replies.map((r) => r.speaker));
+  const absent = (Object.keys(PET_CALL_NAMES) as Speaker[]).filter((s) => !present.has(s));
+  if (!absent.length) return replies;
+  const names = absent.map((s) => PET_CALL_NAMES[s]).join("|");
+  const lead = new RegExp(`^(?:${names})[，,\\s]*(?=你看|你瞧|你听|你说|快看|你觉不觉得)`, "u");
+  const tail = new RegExp(
+    `[，,。！!\\s]*(?:${names})(?:你说(?:是不是|对不对|呢)?|你觉得呢|你怎么看|咋看|快说说|倒是说说|来评评理)[？?！!。]*$`,
+    "u",
+  );
+  return replies.map((r) => {
+    let text = r.text;
+    const head = text.replace(lead, "");
+    if (head) text = head;
+    const cut = text.replace(tail, "");
+    // 绝不裁成空串：只有留下完整观点时才采纳，句尾缺句号就补上。
+    if (cut && cut !== text) text = /[。！？!?…]$/.test(cut) ? cut : cut + "。";
+    return text === r.text ? r : { ...r, text };
+  });
+}
+
+// V3.6 兜底②：看山本轮没出场时，其他伙伴绝不替看山放空炮荐帖——
+// 含「看山刚翻到…咱点开一块读」这类空头荐帖的独立句子干干净净裁掉，保留前面的正文观点。
+// 看山在场时 attachPicks 照常给看山挂载真实帖子卡片，完全不受影响。
+const PICK_TEASE = /看山刚翻到|看山给你找了|咱点开一块读|点下面咱一起读|点开一起读/;
+function stripNonKanshanPickTease(replies: PetReply[]): PetReply[] {
+  if (replies.some((r) => r.speaker === "kanshan")) return replies;
+  return replies.map((r) => {
+    if (!PICK_TEASE.test(r.text)) return r;
+    const kept = r.text
+      .split(/(?<=[。！？!?…])/u)
+      .filter((s) => s && !PICK_TEASE.test(s))
+      .join("");
+    return kept.trim() ? { ...r, text: kept } : r;
+  });
+}
+
 // Strip only a separate, trailing animal sound from ordinary chat, never a quoted source.
 const detachedSignOff: Partial<Record<PetReply["speaker"], RegExp>> = {
   shiba: /(^|[。.!！?？…])\s*汪+[。.!！?？…~～]*$/u,
@@ -123,8 +169,8 @@ export async function requestPetReply(
         messages: petMessages(p, plan),
         response_format: { type: "json_object" },
         ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
-        // 接力轮要装下 2～3 只的 JSON，放宽到 700 绝不截断；普通单气泡仍保持 400。
-        max_tokens: drama || coRead ? 700 : 400,
+        // 接力轮要装下 2～3 只的 JSON，放宽到 900 绝不截断；普通单气泡仍保持 400。
+        max_tokens: drama || coRead ? 900 : 400,
       }),
     });
     if (!r.ok)
@@ -159,7 +205,8 @@ export async function requestPetReply(
         cleaned.push(r);
         if (cleaned.length >= 3) break;
       }
-      const withPicks = attachPicks(cleaned, picks, obj?.referencedPostIds);
+      const sanitized = stripNonKanshanPickTease(sanitizeDanglingPetCue(cleaned));
+      const withPicks = attachPicks(sanitized, picks, obj?.referencedPostIds);
       if (withPicks.length >= 2) {
         const first = withPicks[0];
         return {
@@ -174,7 +221,7 @@ export async function requestPetReply(
       if (withPicks.length === 1) return withPicks[0];
       throw new Error("invalid_reply");
     }
-    // 圆桌共读锐评：解析 2 只不同小动物的 replies[]，旧单条格式平滑兼容，reply 始终等于 replies[0]。
+    // 圆桌共读锐评：解析 2～3 只不同小动物的 replies[]，旧单条格式平滑兼容，reply 始终等于 replies[0]。
     if (coRead) {
       const items = Array.isArray(obj?.replies) ? obj.replies : [obj];
       const cleaned: PetReply[] = [];
@@ -184,9 +231,10 @@ export async function requestPetReply(
         if (!r || seen.has(r.speaker)) continue;
         seen.add(r.speaker);
         cleaned.push(r);
-        if (cleaned.length >= 2) break;
+        if (cleaned.length >= 3) break;
       }
-      const withPicks = attachPicks(cleaned, picks, obj?.referencedPostIds);
+      const sanitized = stripNonKanshanPickTease(sanitizeDanglingPetCue(cleaned));
+      const withPicks = attachPicks(sanitized, picks, obj?.referencedPostIds);
       if (withPicks.length >= 2) {
         const first = withPicks[0];
         return {
