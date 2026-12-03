@@ -24,6 +24,7 @@ import {
   sensitiveText,
   type SharedMemory,
 } from "./shared-memory.ts";
+import { planPetTurn } from "./pet-turn-plan.ts";
 import { replyToTurn } from "./turn-reply.ts";
 export { selectComment } from "./reading-evidence.ts";
 
@@ -333,15 +334,15 @@ export function startSpeech(
   }
   if (mute) next = setNotes(next, false);
   const withdraw = endsWithWithdrawal(text);
-  const need = turn.next.need;
   const fact = asksReadingFact(text, room.context.length > 0);
-  // A request to locate a source or a comment is an on-device lookup, even if phrased as a fact question.
-  const articleLookup =
-    need === "article" &&
-    (!fact ||
-      /出处|引用|证据|引文|(?:找|查|列出|摘|指出|核对).{0,10}(?:原文|原句)|(?:原文|原句).{0,30}(?:那句|哪一句)/.test(
-        text,
-      ));
+  const wantsSource = /出处|引用|证据|引文|(?:找|查|列出|摘|指出|核对).{0,10}(?:原文|原句)|(?:原文|原句).{0,30}(?:那句|哪一句)/.test(text);
+  // “作者说得有道理” and “聊聊这段原文” are stances, not requests to locate a quote.
+  const discussion = shared && !fact && !wantsSource && !/核对|核查|哪句|那句|原文在哪|什么意思|指的是什么/.test(text) &&
+    (turn.next.need === "article" || turn.next.need === "ack") &&
+    planPetTurn({ mode: "reader", reading: shared, turns: [{ speaker: "user", text }] }).coRead;
+  if (discussion && turn.next.need === "article") turn.next.need = "ack";
+  const need = turn.next.need;
+  const articleLookup = need === "article" && (!fact || wantsSource);
   const localSource =
     (articleLookup || need === "comments") &&
     (room.context.length > 0 ||
@@ -375,7 +376,7 @@ export function startSpeech(
                 }
               : {}),
           }
-        : replyToTurn(room, text, turn);
+        : replyToTurn(room, text, turn, discussion ? shared : null);
   const live =
     online &&
     !mute &&

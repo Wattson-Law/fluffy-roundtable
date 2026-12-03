@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import hotSnapshot from "../src/data/live-hot-snapshot.json" with { type: "json" };
 import picksSnapshot from "../src/data/companion-picks-snapshot.json" with { type: "json" };
 import { catalogRound, catalogRoundFor } from "../src/lib/hot-feed-data.ts";
-import { planPetTurn } from "../src/lib/pet-turn-plan.ts";
+import { materialForTurn, planPetTurn } from "../src/lib/pet-turn-plan.ts";
 import { petMessages } from "../src/lib/pet-personas.ts";
 import { requestPetReply } from "../src/lib/pet-model.ts";
 
@@ -132,6 +132,19 @@ const coReadPacket = {
   reading: { title: huangboTitle, excerpt: "黄渤的\"没戏拍\"和横店的\"没戏拍\"是两回事儿。一个是选择，一个是命运。" },
   turns: [{ speaker: "user", text: "聊聊这段原文，我觉得作者把两件事混为一谈了。" }],
 };
+
+test("natural article stance shares only on the relevant turn", () => {
+  for (const text of ["我觉得现在确实资本太短视了，根本不好好打磨剧本", "横店那边呢？"]) {
+    const current = materialForTurn({ ...coReadPacket, turns: [{ speaker: "user", text }] });
+    assert.deepEqual(current.reading, coReadPacket.reading);
+    assert.equal(planPetTurn(current).coRead, true);
+    for (const aside of ["我觉得明天该买菜了", "昨天我用这段原文做了张卡", "我有点害怕，陪陪我"]) {
+      const last = { speaker: "user", text: aside };
+      const next = materialForTurn({ ...current, turns: [...current.turns, { speaker: "owl", text: current.reading.excerpt }, last] });
+      assert.deepEqual(next, { mode: "reader", turns: [last] });
+    }
+  }
+});
 
 test("planPetTurn：带文章的非事实讨论轮标记 coRead，事实轮/换人轮/负面轮不标记", () => {
   assert.equal(planPetTurn(coReadPacket).coRead, true);

@@ -177,12 +177,51 @@ async def exercise(browser, base, narrow, shots):
         await ctx.close()
 
 
+async def article_packets(browser, base):
+    """Observe the real client's wire packets, without an upstream model or private data."""
+    ctx = await browser.new_context(locale="zh-CN", reduced_motion="no-preference")
+    posts = []
+    async def api(route):
+        req = route.request
+        if req.method == "GET":
+            return await route.fulfill(json={"enabled": True, "model": "fixture", "items": []})
+        posts.append((urlparse(req.url).path, req.post_data_json))
+        return await route.fulfill(json={"source": "model", "reply": {"speaker": "owl", "text": "这是本次回答。"}})
+    await ctx.route("**/api/**", api)
+    try:
+        page = await ctx.new_page()
+        await page.goto(base + "/?sample=two-bookmarks")
+        await page.locator('article[data-read-index]').first.get_by_role('button', name='逐句挑选').click()
+        await page.get_by_role('button', name='打开毛茸茸小屋').click()
+        room = page.get_by_role('dialog', name='毛茸茸小屋')
+        await expect(room.locator('.opening-pulse')).to_contain_text('正在接话', timeout=12000)
+        assert not posts, posts
+        field = room.get_by_role('textbox', name='我也说一句')
+        send = room.get_by_role('button', name='发送消息')
+        for i, text in enumerate(['我觉得作者说得有道理', '猫猫，我现在只想有人听。']):
+            await field.fill(text)
+            await send.click()
+            await expect(room.locator('[data-via="model"][data-kind="reply"]')).to_have_count(i+1)
+            path, packet = posts[i]
+            assert path == '/api/roundtable/chat' and packet['mode'] == 'reader'
+            assert packet['turns'] == [{'speaker': 'user', 'text': text}], packet
+            if i == 0:
+                assert set(packet['reading']) == {'title', 'excerpt'} and packet['reading']['excerpt'], packet
+            else:
+                assert set(packet) == {'mode', 'turns'}, packet
+        assert len(posts) == 2
+        print('PASS online fixture: 0 opening POSTs; one relevant article packet; one support packet without article or prior exchange', flush=True)
+    finally:
+        await ctx.close()
+
+
 async def main(args):
     assert urlparse(args.base).hostname in ("localhost", "127.0.0.1", "::1")
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(channel=args.channel)
         for mobile in (False, True):
             await exercise(browser, args.base, mobile, args.shots)
+        await article_packets(browser, args.base)
         await browser.close()
 
 

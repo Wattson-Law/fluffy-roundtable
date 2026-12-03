@@ -42,7 +42,6 @@ export function usePetDialogue() {
   const grant = useRef<{ key: string; reading: TableReading } | null>(null);
   const ids = useRef(new Set<string>());
   const [yieldedAt, setYieldedAt] = useState<string | null>(null);
-  const [, refreshScope] = useState(0);
   const epoch = useRef<number | undefined>(undefined);
   function remember(id: string) {
     ids.current.add(id);
@@ -110,13 +109,16 @@ export function usePetDialogue() {
     setBusy(false);
     setNotice("");
   }
-  function changeScope(key?: string, reading?: TableReading | null) {
+  function resetDialogue() {
     epoch.current = getBook().memoryEpoch;
     cancel();
     ids.current = new Set();
     setYieldedAt(null);
-    grant.current = key && reading ? { key, reading } : null;
-    refreshScope((n) => n + 1);
+  }
+  function enterRoom(room?: Room) {
+    resetDialogue();
+    const reading = readingForRoom(room);
+    grant.current = room && reading ? { key: room.key, reading } : null;
   }
   function sharedFor(room?: Room) {
     const g = grant.current;
@@ -206,8 +208,8 @@ export function usePetDialogue() {
     }
   }
   function send(key: string, text: string) {
-    if (leavesReading(text) || memoryRequest(text) || epoch.current !== getBook().memoryEpoch)
-      changeScope();
+    if (leavesReading(text)) enterRoom(); // Also honor an explicit spoken withdrawal.
+    else if (memoryRequest(text) || epoch.current !== getBook().memoryEpoch) resetDialogue();
     else cancel();
     let speech!: SpeechStart;
     const b = updateBook((b) => {
@@ -222,7 +224,7 @@ export function usePetDialogue() {
       return speech.book;
     });
     const room = b.threads.find((t) => t.key === key);
-    if (b.memoryEpoch !== epoch.current) changeScope();
+    if (b.memoryEpoch !== epoch.current) resetDialogue();
     if (room && speech.anchor) {
       remember(speech.anchor);
       void deliver(room, "reader", speech.anchor, speech.fallback);
@@ -301,8 +303,8 @@ export function usePetDialogue() {
     busy,
     notice,
     cancel,
-    changeScope,
-    sharedFor,
+    resetDialogue,
+    enterRoom,
     send,
     sendSticker,
     floorFor,

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  ...(process.env.FLUFFY_STANDALONE === "1" ? { output: "standalone" as const } : {}),
+  ...(process.env.FLUFFY_STANDALONE === "1" ? { output: "standalone" as const, experimental: { cpus: 1, webpackBuildWorker: false } } : {}),
   reactStrictMode: true,
   devIndicators: false,
   poweredByHeader: false,

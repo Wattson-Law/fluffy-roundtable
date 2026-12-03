@@ -2,11 +2,11 @@
 import { readingHref } from "@/lib/public-exhibit";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowRight, Bookmark, BookOpen, MessageSquare, Feather, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Bookmark, BookOpen, MessageSquare, X } from "lucide-react";
 import { BookmarkTicket } from "@/components/companion/PassageBookmark";
 import type { PassageBookmark, QuoteRef, Speaker } from "@/types";
 import { art } from "@/lib/art";
-import type { TableReading } from "@/lib/table-reading";
+import { useOpeningPlayback } from "./useOpeningPlayback";
 import { names, type Room, type Turn } from "@/lib/companion";
 import { PaperDialog } from "@/components/companion/PaperDialog";
 import { resolveVibe } from "@/lib/pet-rhythm";
@@ -27,21 +27,12 @@ type ArticleControls = {
   error: string | null;
   onPersonal: () => void;
   onRetry: () => void;
-  onNext: () => void;
+  onAdvance: (key: string, cursor: number) => void;
   onChoose: (c: { id: string; label: string }) => void;
   onCommit: () => void;
   onLocate: (m: PassageBookmark) => void;
   choosing: boolean;
 };
-
-function leadSentence(text: string, fallback: string) {
-  const clean = text.trim().replace(/\s+/g, " ");
-  if (!clean) return fallback;
-  const sentence = clean.match(/^[^。！？!?]{0,57}[。！？!?]/u);
-  if (sentence) return sentence[0];
-  const chars = Array.from(clean);
-  return chars.length > 56 ? `${chars.slice(0, 56).join("")}……` : clean;
-}
 
 export function CabinModal({
   room,
@@ -89,9 +80,6 @@ export function CabinModal({
     busy: boolean;
     checking: boolean;
     notice: string;
-    preview?: TableReading | null;
-    shared?: boolean;
-    onToggleReading?: () => void;
     floor: "none" | "offer" | "reader";
     onPass: () => void;
   };
@@ -141,6 +129,7 @@ export function CabinModal({
   const closing = useRef(0);
   function fold() {
     if (leaving) return;
+    playback.cancel();
     onFoldStart?.();
     if (reduced) {
       onClose();
@@ -174,6 +163,8 @@ export function CabinModal({
     readerLed = !!room?.conversation || personal;
   const finished = !!room && !!r && room.cursor >= r.dialogues.length,
     cardAvailable = !!r && (finished || readerLed);
+  const playback = useOpeningPlayback(room, article?.onAdvance,
+    (introDone || !!reduced || !onSticker) && !leaving && !rest && !publicTopic, !!reduced, draft);
   useEffect(() => {
     if (cardOpen && cardRef.current) {
       thread.markAway();
@@ -194,12 +185,12 @@ export function CabinModal({
       <>
         {q &&
           (locate && room?.bookmark ? (
-            <BookmarkTicket verified mark={room.bookmark} onLocate={locate} />
+            <button className="paper-link" onClick={locate}>核对夹下的原句 ↗</button>
           ) : (
             <Evidence quote={q} />
           ))}
         {t.speaker === "shiba" && t.kind === "script" && !t.sticker && r && (
-          <Sources sources={r.curatedSources} />
+          <Sources sources={r.curatedSources} originalUrl={room?.context.at(-1)?.url} />
         )}
       </>
     );
@@ -212,6 +203,7 @@ export function CabinModal({
   }
   function address(pet: Speaker) {
     if (!inputs || composing.current) return;
+    playback.cancel();
     const salutation = Object.values(names)
       .map((name) => `${name}，`)
       .find((prefix) => draft.startsWith(prefix));
@@ -231,6 +223,7 @@ export function CabinModal({
   }
   function submit() {
     if (!inputs || chat?.checking || !draft.trim() || composing.current) return;
+    playback.cancel();
     setCardOpen(false);
     setAddressNotice("");
     setNudgedPet(null);
@@ -300,8 +293,15 @@ export function CabinModal({
           ) : room?.context.at(-1) && (
             <a className="context-source" href={readingHref(room.context.at(-1)!.url)} target="_blank" rel="noreferrer">原文 ↗</a>
           )}
+          {article && !personal && !publicTopic && (
+            <button className="context-drop" aria-label="不带这篇文章，自由闲聊" title="切回自由闲聊"
+              onClick={() => { playback.cancel(); article.onPersonal(); }}>×</button>
+          )}
         </div>
 
+        {article && room?.bookmark && (
+          <BookmarkTicket verified={pinnedEvidence} mark={room.bookmark} onLocate={() => article.onLocate(room.bookmark!)} />
+        )}
         {started && (
           <div className="thread-bar">
             <span className="thread-heading">
@@ -333,46 +333,11 @@ export function CabinModal({
         >
           <div className="room-flow-content" ref={thread.content}>
             {publicTopic && inputs && publicDesk}
-            {!publicTopic && chat?.model && chat.preview && (
-              <section className="table-reading" data-shared={!!chat.shared} aria-label="本桌选段">
-                <div>
-                  <strong>{chat.shared ? "桌上原句" : "要一起读这段吗？"}</strong>
-                  <button type="button" aria-pressed={!!chat.shared} onClick={chat.onToggleReading}>
-                    {chat.shared ? "撤下原句" : "把这段放上桌"}
-                  </button>
-                </div>
-                <small>《{chat.preview.title}》</small>
-                <q>{chat.preview.excerpt}</q>
-                <small>
-                  {chat.shared
-                    ? "这句已放上桌，随时可以撤下。"
-                    : "放上桌的原句，聊到原文时才会一起看。"}
-                </small>
-              </section>
-            )}
             {!started && personal && !publicTopic && (
               <div className="window-welcome">
                 <p>来啦，坐会儿。今天过得怎么样？</p>
                 <span>不用带文章，想聊什么直接说。</span>
               </div>
-            )}
-            {!started && !personal && room && article && (
-              <section className="gather-note article-invite">
-                {room.bookmark ? <BookmarkTicket mark={room.bookmark} onLocate={() => article.onLocate(room.bookmark!)} /> :
-                  !(chat?.model && chat.preview) && <>
-                    <small><Feather size={13} /> 看山替你抄下这一句</small>
-                    <p>{leadSentence(room.context.at(-1)?.contentText ?? "", room.title)}</p>
-                  </>}
-                <div className="invite-actions">
-                  {!readerLed && <button className="room-continue is-primary" disabled={loading || !!draft.trim()} onClick={article.onNext}>
-                    {loading ? "看山正在翻阅原帖…" : "和糯糯聊聊 →"}
-                  </button>}
-                  <button className="paper-link" onClick={article.onPersonal}>先随便聊聊</button>
-                </div>
-              </section>
-            )}
-            {started && article && room?.bookmark && !readerLed && !pinnedEvidence && (
-              <BookmarkTicket mark={room.bookmark} onLocate={() => article.onLocate(room.bookmark!)} />
             )}
             {memorySlip}
             {!publicTopic && inputs && publicDesk}
@@ -380,12 +345,6 @@ export function CabinModal({
             {!publicTopic && article && room && !personal && (started || readerLed) && (
               <details className="context-details">
                 <summary>这次读到的 · {room.context.length}</summary>
-                {readerLed && room.bookmark && !pinnedEvidence && (
-                  <BookmarkTicket
-                    mark={room.bookmark}
-                    onLocate={() => article.onLocate(room.bookmark!)}
-                  />
-                )}
                 {room.context.map((t) => (
                   <a key={t.url} href={readingHref(t.url)} target="_blank" rel="noreferrer">
                     {t.title} ↗
@@ -423,34 +382,31 @@ export function CabinModal({
                 {error} {room && !r && <button onClick={article.onRetry}>再试一次</button>}
               </p>
             )}
-            <RoundThread
-              turns={turns ?? []}
-              alive={!!onSticker}
-              vibe={vibe}
-              onReplay={spotlight}
-              onHandOff={onDispose ? handOff : undefined}
-              attachment={attachment}
-              onAddress={address}
-              onOpenPick={onOpenPick}
-            />
-            {article && !readerLed && started && !finished && (
-              <button
-                className="room-continue"
-                disabled={!!draft.trim()}
-                onClick={article.onNext}
-              >
-                听下一句{" "}
-                <small>
-                  {room.cursor} / {r?.dialogues.length}
-                </small>
-                <ArrowRight size={15} />
-              </button>
-            )}
-            {!readerLed && finished && !cardOpen && (
-              <button className="room-continue is-primary" onClick={() => setCardOpen(true)}>
-                接过看山的掌控卡 <ArrowRight size={15} />
-              </button>
-            )}
+            <div className={!readerLed && started ? "opening-transcript" : undefined}>
+              <RoundThread
+                turns={turns ?? []}
+                alive={!!onSticker}
+                vibe={vibe}
+                onReplay={spotlight}
+                onHandOff={onDispose ? handOff : undefined}
+                attachment={attachment}
+                onAddress={address}
+                onOpenPick={onOpenPick}
+              />
+              {playback.next && (
+                <div className="opening-pulse" data-paused={playback.paused}>
+                  <span role="status">{playback.paused ? "留个空，等你" : `${names[playback.next]}正在接话…`}</span>
+                  <button type="button" onClick={playback.paused ? playback.resume : playback.pause}>
+                    {playback.paused ? "继续" : "暂停"}
+                  </button>
+                </div>
+              )}
+              {!readerLed && finished && !cardOpen && (
+                <button className="room-continue is-primary" onClick={() => setCardOpen(true)}>
+                  接过看山的掌控卡 <ArrowRight size={15} />
+                </button>
+              )}
+            </div>
             {chat?.model && chat.floor === "offer" && !chat.busy && !draft.trim() && (
               <button type="button" className="paper-link" onClick={chat.onPass}>听另一位接话</button>
             )}
@@ -494,6 +450,7 @@ export function CabinModal({
               maxLength={400}
               onCompositionStart={() => {
                 composing.current = true;
+                playback.pause();
                 onDraftStart?.();
               }}
               onCompositionEnd={() => {
@@ -510,6 +467,7 @@ export function CabinModal({
               }}
               onChange={(e) => {
                 setAddressNotice("");
+                if (e.target.value.trim()) playback.pause();
                 onDraftStart?.();
                 setDraft(e.target.value);
               }}
@@ -520,6 +478,7 @@ export function CabinModal({
               <StickerPicker
                 onPick={(s) => {
                   onDraftStart?.();
+                  playback.cancel();
                   compactNow();
                   onSticker(s);
                 }}

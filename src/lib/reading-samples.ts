@@ -156,7 +156,7 @@ export function sampleRound(context: ReadingTrailItem[]): RoundtableResult {
   return makeReadingRound(s, target, other, context.length);
 }
 
-export function makeReadingRound(s: Pick<Sheet, "mode" | "title" | "quote" | "opening" | "evidence" | "dog" | "bridge" | "close" | "takeaway" | "action" | "catBadgeTheme" | "catBadgeName">, target: ReadingTrailItem, other: ZhihuItem, count: number): RoundtableResult {
+export function makeReadingRound(s: Pick<Sheet, "mode" | "title" | "quote" | "opening" | "evidence" | "dog" | "bridge" | "close" | "takeaway" | "action" | "catBadgeTheme" | "catBadgeName">, target: ReadingTrailItem, other: Pick<ZhihuItem, "title" | "author" | "url" | "voteUpCount" | "authoritylevel" | "contentText">, count: number): RoundtableResult {
   return {
     mode: s.mode,
     topicTitle: s.title,

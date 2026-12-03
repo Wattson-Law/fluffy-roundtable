@@ -106,11 +106,11 @@ export function Evidence({ quote, onLocate }: { quote: QuoteRef; onLocate?: () =
     </a>
   );
 }
-export function Sources({ sources }: { sources: CuratedSource[] }) {
+export function Sources({ sources, originalUrl }: { sources: CuratedSource[]; originalUrl?: string }) {
   if (!sources.length) return null;
   return (
     <div className="source-list">
-      <small>摇摇找到的其他声音 · {sources.length} 篇</small>
+      <small>{sources.every(s => s.url === originalUrl) ? "摇摇留下的原帖" : "摇摇找到的其他声音"} · {sources.length} 篇</small>
       {sources.map((s) => (
         <a href={readingHref(s.url)} key={s.url} target="_blank" rel="noreferrer">
           <strong>{s.title} ↗</strong>

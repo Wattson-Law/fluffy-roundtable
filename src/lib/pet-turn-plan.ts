@@ -3,6 +3,7 @@ import type { PetPacket } from "./pet-dialogue.ts";
 import { asksReadingFact } from "./table-reading.ts";
 import {
   correctedConcern,
+  leavesReading,
   isNegativeEmotion,
   readTurn,
   type Need,
@@ -57,7 +58,8 @@ export function planPetTurn(p: PetPacket) {
   // 圆桌共读锐评：读者带着文章直接打字讨论（非事实核查、非负面倾诉、非换人补话、未点名、非陪伴），
   // 由两只不同小动物对着桌上原句亮观点、搭腔或轻微唱反调。是否真正递出原句仍以 materialForTurn 的授权为准。
   const coRead =
-    !fact && !drama && p.mode === "reader" && !!p.reading && !assigned && floor === "discuss";
+    !fact && !drama && p.mode === "reader" && !!p.reading && !assigned && floor === "discuss" &&
+    (asksToUsePassage(text) || commentsOnReading(text, p.reading));
   return {
     fact,
     need,
@@ -91,6 +93,24 @@ function asksToUsePassage(text: string): boolean {
   return use;
 }
 
+// Match whole words, not arbitrary pairs of Chinese characters (e.g. 的人).
+const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+const filler = /^(?:一个|一个人|什么|这个|那个|这些|那些|自己|今天|昨天|明天|现在|时候|觉得|就是|可以|我们|他们|不是|还是|没有|但是|因为|如果|然后|所以|怎么|已经|一下|那边|这里|那里)$/;
+function commentsOnReading(text: string, reading: NonNullable<PetPacket["reading"]>) {
+  if (leavesReading(text) || /(?:我觉得|我看|确实).{0,6}(?:我(?:该|要|得|应该)|我家|我妈|我爸)|买菜|购物清单|买东西|做饭|拖地|洗澡|刷牙|倒垃圾|遛狗|喂猫|洗衣|洗碗|扫地|打扫|睡觉|睡了|晚安|下班|取快递|不(?:想|用|要)看|别用|不聊|先不看|(?:昨天|之前|以前|上次|曾经|刚才).{0,16}(?:用|借|拿|引用|摘)|(?:用|拿|借).{0,12}(?:原文|这段|原句).{0,10}(?:做了|写了|存了)/u.test(text)) return false;
+  if (/我觉得|我看(?:来|是|这)|确实|短视|剧本|资本|作者|答主|说得对|不太同意|怎么看|站哪边|离谱|扎心|有道理/u.test(text)) return true;
+  const source = `${reading.title} ${reading.excerpt}`;
+  const words = Array.from(segmenter.segment(text));
+  return words.some(({ segment, isWordLike }, i) => {
+    if (!isWordLike) return false;
+    // ICU sometimes splits names like 横店 into two single Han words.
+    const next = words[i + 1]?.segment ?? "";
+    const term = /^[\p{Script=Han}]$/u.test(segment) && /^[\p{Script=Han}]$/u.test(next) &&
+      !/[的了过着是有不我你他她也很在都这那与和吗呢吧啊]/u.test(segment + next) ? segment + next : segment;
+    return term.length >= 2 && !filler.test(term) && source.includes(term);
+  });
+}
+
 /** Minimise this particular model call, not the reader's local transcript or their grant. */
 export function materialForTurn(p: PetPacket, plan = planPetTurn(p)): PetPacket {
   // After the reader corrects a guess, do not supply the old pet's question as fresh context.
@@ -104,7 +124,8 @@ export function materialForTurn(p: PetPacket, plan = planPetTurn(p)): PetPacket 
   const current = p.turns.length - (p.mode === "handoff" ? 2 : 1);
   const currentText = p.turns[current].text;
   // A pin is permission, not a reason to disclose it. Only this request can supply the reason.
-  if (plan.need !== "quiet" && (plan.fact || asksToUsePassage(currentText))) return p;
+  if (plan.need !== "quiet" && (plan.fact || asksToUsePassage(currentText) ||
+      (p.reading && plan.floor === "discuss" && !plan.drama && !plan.excluded && commentsOnReading(currentText, p.reading)))) return p;
   // Remove the entire earlier article exchange: its answer can itself contain the verbatim source.
   // Keep ordinary conversation and the actual first pet of this handoff unchanged.
   let omitGroup = false;
@@ -116,7 +137,8 @@ export function materialForTurn(p: PetPacket, plan = planPetTurn(p)): PetPacket 
         asksReadingFact(t.text, !!p.reading) ||
         need === "article" ||
         need === "comments" ||
-        asksToUsePassage(t.text);
+        asksToUsePassage(t.text) ||
+        (!!p.reading && commentsOnReading(t.text, p.reading));
     }
     return !omitGroup;
   });

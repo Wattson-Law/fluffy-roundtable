@@ -56,7 +56,6 @@ import {
 import { bookmarkKey, requestFocus } from "@/lib/bookmarks";
 import { focusRound } from "@/lib/focused-round";
 import { PassageDialog } from "@/components/companion/PassageBookmark";
-import { readingForRoom } from "@/lib/table-reading";
 import { localDateKey, getDiaryDays, upsertTodayDiary, clipToToday } from "@/lib/storage";
 import { art } from "@/lib/art";
 import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
@@ -124,8 +123,7 @@ export default function Home() {
   // A quoted memory is a reader-editable draft, never an attached profile or a saved transcript.
   const [quoted, setQuoted] = useState<{ key: string; memory: SharedMemory; value: string } | null>(null);
   const reportReq = useRef<AbortController | null>(null),
-    choiceReq = useRef<AbortController | null>(null),
-    guideOpening = useRef<AbortController | null>(null);
+    choiceReq = useRef<AbortController | null>(null);
   const chat = usePetDialogue();
   const room = book.threads.find((t) => t.key === key);
   const [thoughtEditing, setThoughtEditing] = useState(false);
@@ -199,7 +197,7 @@ export default function Home() {
       !!quoteDraft?.value.trim() ||
       overlay === "journal" ||
       (overlay === "cabin" &&
-        (!room?.turns.length || loading || choosing || folding || chat.busy)) ||
+        (!room?.turns.length || (!!room.result && !room.conversation && room.cursor < room.result.dialogues.length) || loading || choosing || folding || chat.busy)) ||
       Object.values(drafts).some((v) => !!v.trim()),
   });
   useEffect(() => {
@@ -216,7 +214,7 @@ export default function Home() {
   const recentHuman = room?.turns.findLast((t) => t.speaker === "user");
   const newMemory = book.memories?.find((m) => m.sourceTurn === recentHuman?.id);
   function manageMemory(id: string, action: MemoryAction) {
-    chat.changeScope();
+    chat.resetDialogue();
     updateBook((b) => editMemory(b, id, action, Date.now()));
   }
   function saveThought(thought: ReaderThought) {
@@ -241,20 +239,14 @@ export default function Home() {
     choiceReq.current?.abort();
     setChoosing(false);
   }
-  function giveFloorToReader() {
-    stopChoice();
-    // The article may finish loading, but typing retires its requested opening line.
-    guideOpening.current = null;
-  }
   function takePublicFloor() {
-    giveFloorToReader();
-    chat.changeScope();
+    stopChoice();
+    chat.enterRoom(); // Switching the table to a different public topic retires the article.
     setError(null);
   }
   function cancelRoomRequests() {
     desk.cancel();
-    chat.changeScope();
-    guideOpening.current = null;
+    chat.enterRoom();
     reportReq.current?.abort();
     stopChoice();
     setLoading(false);
@@ -270,17 +262,25 @@ export default function Home() {
           document.querySelector<HTMLButtonElement>(".window-dock .window-pet")?.focus({ preventScroll: true });
       });
   }
-  async function analyze(t: Room, openGuide = false) {
-    const result = t.context.at(-1)?.origin === "sample" ? sampleRound(t.context) : catalogRound(t.context);
+  // This callback is the entire autoplay transport: it can only read/write the local book.
+  const advanceOpening = useCallback((key: string, cursor: number) => {
+    updateBook(b => {
+      const t = b.threads.find(t => t.key === key);
+      if (!t || t.cursor !== cursor || t.conversation || !t.context.length || (!cursor && t.turns.length)) return b;
+      if (cursor) return nextLine(b, key, Date.now());
+      const last = t.context.at(-1)!;
+      const result = last.origin === "sample" ? sampleRound([last]) : catalogRound(t.context, true);
+      if (!result) return b;
+      const round = t.bookmark ? focusRound(result, last, t.bookmark.excerpt) : result;
+      const dialogues = round.dialogues.filter((line, i, all) => all.findIndex(v => v.speaker === line.speaker) === i);
+      return nextLine(withResult(b, key, { ...round, dialogues }), key, Date.now());
+    });
+  }, []);
+  async function analyze(t: Room) {
+    const last = t.context.at(-1)!;
+    const result = last.origin === "sample" ? sampleRound([last]) : catalogRound(t.context);
     if (result) {
-      updateBook((b) => {
-        const prepared = withResult(
-          b,
-          t.key,
-          t.bookmark ? focusRound(result, t.context[0], t.bookmark.excerpt) : result,
-        );
-        return openGuide ? nextLine(prepared, t.key, Date.now()) : prepared;
-      });
+      updateBook(b => withResult(b, t.key, t.bookmark ? focusRound(result, last, t.bookmark.excerpt) : result));
       return;
     }
     if (editorialCatalog) {
@@ -290,7 +290,6 @@ export default function Home() {
     reportReq.current?.abort();
     const c = new AbortController();
     reportReq.current = c;
-    guideOpening.current = openGuide ? c : null;
     setLoading(true);
     setError(null);
     try {
@@ -318,10 +317,7 @@ export default function Home() {
       const data = await res.json();
       if (c.signal.aborted) return;
       if (!res.ok || !Array.isArray(data.dialogues) || !data.dialogues.length) throw Error();
-      updateBook((b) => {
-        const prepared = withResult(b, t.key, data as RoundtableResult);
-        return guideOpening.current === c ? nextLine(prepared, t.key, Date.now()) : prepared;
-      });
+      updateBook(b => withResult(b, t.key, data as RoundtableResult));
     } catch {
       if (!c.signal.aborted) setError("这一桌还没连上。你的书签都在，可以再试一次。");
     } finally {
@@ -344,9 +340,7 @@ export default function Home() {
     const b = updateBook((b) => startThread(b, id, reading, Date.now(), bookmark));
     const t = b.threads.find((v) => v.key === id);
     rememberSeat(t);
-    // A shelf/dock entry previews locally. Only an explicitly chosen clip or guide starts analysis.
-    if (!t?.result && t?.context.length && (t.context.at(-1)?.origin === "sample" || bookmark))
-      void analyze(t);
+    chat.enterRoom(t);
   }
   function clip(item: ZhihuItem, mark: PassageBookmark) {
     // AnswerCard already recorded this visit; do not count it twice. The history keeps its usual prefix.
@@ -574,9 +568,10 @@ export default function Home() {
                 const thought = room?.turns.findLast(t => t.speaker !== "user" && t.kind !== "memory")?.text;
                 if (thought) upsertTodayDiary({quote:thought,sourceTitle:room?.title});
               }
+              cancelRoomRequests();
               setOverlay("journal");
             }}
-            onOpenJournal={() => setOverlay("journal")}
+            onOpenJournal={() => { cancelRoomRequests(); setOverlay("journal"); }}
             key={key ?? "empty"}
             room={room}
             publicTopic={desk.topic?.title}
@@ -640,11 +635,11 @@ export default function Home() {
               cancelRoomRequests();
             }}
             onDraftStart={() => {
-              giveFloorToReader();
+              stopChoice();
               desk.stop();
             }}
             onSay={(s) => {
-              giveFloorToReader();
+              stopChoice();
               setError(null);
               if (!key) return;
               if (quoteDraft) {
@@ -666,13 +661,6 @@ export default function Home() {
               busy: chat.busy,
               checking: chat.checking,
               notice: chat.notice,
-              preview: readingForRoom(room),
-              shared: !!chat.sharedFor(room),
-              onToggleReading: () => {
-                if (!room) return;
-                if (chat.sharedFor(room)) chat.changeScope();
-                else chat.changeScope(room.key, readingForRoom(room));
-              },
               floor: chat.floorFor(room),
               onPass: () => {
                 if (key) chat.pass(key);
@@ -686,11 +674,7 @@ export default function Home() {
               onRetry: () => {
                 if (room?.context.length) void analyze(room);
               },
-              onNext: () => {
-                if (!room) return;
-                if (!room.result) void analyze(room, true);
-                else updateBook((b) => nextLine(b, room.key, Date.now()));
-              },
+              onAdvance: advanceOpening,
               onChoose: choose,
               onCommit: commit,
               onLocate: setViewing,
@@ -719,7 +703,7 @@ export default function Home() {
                 onAction={manageMemory}
                 onDiscuss={discussMemory}
                 onEdit={(id, value) => {
-                  chat.changeScope();
+                  chat.resetDialogue();
                   updateBook((b) => reviseMemory(b, id, value, Date.now()));
                 }}
               />

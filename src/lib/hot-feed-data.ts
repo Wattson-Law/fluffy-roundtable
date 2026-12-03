@@ -76,13 +76,19 @@ export function catalogRoundFor(topic: RoundTopic, own: RoundAnswer, other: Zhih
     : fallbackSheet(topic, own, other, quote);
   return makeReadingRound(sheet, target, other, count);
 }
-export function catalogRound(context: ReadingTrailItem[]) {
+export function catalogRound(context: ReadingTrailItem[], localOpening = false) {
   const target = context.at(-1);
   if (!target) return;
   const topic = [...topics, ...allCompanionPickTopics()].find((t) => t.answers.some((a) => a.url === target.url));
   const own = topic?.answers.find((a) => a.url === target.url);
-  if (!topic || !own) return;
-  const other = siblingOf(topic, own);
-  if (!other) return;
-  return catalogRoundFor(topic, own, other as unknown as ZhihuItem, target, context.length);
+  const other = topic && own && siblingOf(topic, own);
+  if (topic && own && other) return catalogRoundFor(topic, own, other as unknown as ZhihuItem, target, context.length);
+  if (!localOpening) return;
+  // A fresh live answer may not be in the snapshot. Use its actual text and link,
+  // never an invented second source or a network request to fill the opening.
+  const quote = firstSentence(target.contentText, 100);
+  return makeReadingRound({ mode: "topic_digest", title: target.title, quote,
+    opening: `我在《${target.title}》这儿停了一下。`, evidence: `我夹了${target.author}的原话，先听听这句话本来是怎么说的。`,
+    dog: "我想听另一种经历。不过手边只有这篇，先别把一位答主当成所有人。", close: "你要是读出了别的意思，现在就能插话。",
+    takeaway: "一个回答是一种视角。", action: "记下一个还想问作者的问题。", catBadgeTheme: "compass_orange", catBadgeName: "窗边读友" }, target, target, context.length);
 }

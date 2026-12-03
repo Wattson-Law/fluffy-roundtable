@@ -1221,8 +1221,14 @@
 .window-welcome p { font: 600 18px/1.6 var(--serif); color: #594638; }
 .window-welcome span, .compose-notice { font-size: 12px; color: #786c60; }
 .thread-tip { font-size: 11.5px; color: #726f67; }
-.article-invite .bookmark-ticket { margin: 0; }
-.invite-actions { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+/* Keep the selected sentence visible even when a new speaker brings the thread to its tail. */
+.cabin-paper > .bookmark-ticket { flex: none; display: flex; align-items: baseline; gap: 8px; margin: 3px 0; padding: 4px 10px; }
+.cabin-paper > .bookmark-ticket small { white-space: nowrap; }
+.cabin-paper > .bookmark-ticket q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; }
+.cabin-paper > .bookmark-ticket .ticket-foot { display: none; }
+.opening-transcript { min-height: 100cqh; }
+.opening-transcript .round-thread:not(:empty) { min-height: 0; gap: 8px; }
+.opening-transcript > .room-continue { display: flex; margin: 8px auto 4px; }
 .room-continue { min-height: 0; width: auto; max-width: 200px; height: 34px; padding: 0 16px; border-radius: 999px; }
 .room-flow-content > .room-continue { margin: 8px auto 4px; }
 .chat-compose button:is(.picker-trigger,.compose-diary):not(:disabled) {

@@ -69,7 +69,7 @@ export function RoundThread({
               ? emotionStickerFor(who, t.emotion)
               : undefined
           : undefined;
-        const beats = !alive || who === "user" ? [t.text] : splitReplyBeats(t.text);
+        const beats = !alive || who === "user" || t.kind === "script" ? [t.text] : splitReplyBeats(t.text);
         const url = t.kind === "listening" ? zhihuSource(t.publicUrl) : undefined;
         return (
           <div

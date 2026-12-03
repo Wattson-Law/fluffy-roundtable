@@ -2,6 +2,7 @@ import type { Speaker, QuoteRef } from "@/types";
 import type { Room } from "./companion";
 import { correctedConcern, isNegativeEmotion, toldTheStory } from "./turn-intent.ts";
 import type { ReadingOfTurn, TurnContext, TurnEmotion } from "./turn-intent";
+import type { TableReading } from "./table-reading";
 import { selectComment } from "./reading-evidence.ts";
 import { emotionStickerFor, type StickerId } from "./sticker-pack.ts";
 import { recommendPicksForTurn, type CompanionPickRef } from "./companion-picks.ts";
@@ -249,7 +250,7 @@ function dramaRelay(
       ];
 }
 
-export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Reply {
+export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn, reading?: TableReading | null): Reply {
   const { need, willing, barrier } = turn.next,
     speaker = turn.named ?? byNeed[need];
   const line = (text: string): Reply => ({ speaker, text });
@@ -334,6 +335,12 @@ export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn): Repl
       );
     }
     case "ack":
+      if (reading) {
+        const thought = text.replace(/^我(?:觉得|认为|看)/, "").replace(/[，。！？\s]+$/u, "").slice(0, 60);
+        if (/剧本/.test(text) && /戏|影视|电影|演员/.test(reading.title))
+          return line("剧本悬不悬，我会看角色做选择时像不像个活人。演员能把一句话演真，却补不上人物为什么非这么做。你最近是被哪场戏劝退的？");
+        return line(`你提到「${thought}」，这和答主的「${reading.excerpt.slice(0, 32)}」放在一起读，哪一点最能印证你的判断？`);
+      }
       return line(/谢谢|嗯|好/.test(text) ? "嗯，我一直在呢。" : "我坐这儿听着呢，不用打草稿，想到哪一句就从哪一句说起。");
   }
 }
