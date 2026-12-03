@@ -2512,12 +2512,6 @@ button.evidence-card { width: 100%; text-align: left; }
 .paper-link { display:block; color:var(--forest); font-size:12px; padding:6px 0; text-decoration:underline; text-underline-offset:3px; }
 .window-welcome p { margin-block:5px; }
 
-.table-reading { margin: 8px 2px; padding: 9px 12px; border: 1px solid #d8d8c9; border-radius: 10px; background: #fbf8ef; color: #443e34; }
-.table-reading[data-shared="true"] { background: #f1f5eb; border-color: #bccbb4; }
-.table-reading > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.table-reading strong { font-size: 14px; } .table-reading button { padding: 5px 10px; border-radius: 15px; border: 1px solid #879984; color: #36533d; background: #fffdf8; font-size: 13px; }
-.table-reading q { display: block; margin: 3px 0; font-size: 13px; overflow-wrap: anywhere; }
-.table-reading small { display: block; font-size: 11px; color: #536050; }
 
 /* New notes live on the same paper shelf; none of these controls is a second chat. */
 .shelf-tabs { flex-wrap:wrap; }
@@ -2631,6 +2625,15 @@ button.evidence-card { width: 100%; text-align: left; }
 @media (max-width: 460px) {
   .hero-voices { gap: 4px 8px; }
   .hero-voices li { font-size: 10px; }
+}
+.room-context .context-drop { flex: none; min-width: 24px; min-height: 24px; border-radius: 50%; color: #605c51; }
+.context-drop:hover, .context-drop:focus-visible { background: #ebe8dc; }
+.opening-pulse { display: flex; align-items: center; gap: .55rem; width: -moz-fit-content; width: fit-content; margin: 6px 0 4px 38px; padding: 4px 10px; border-radius: 20px; color: #52614d; background: #eef2e9; font-size: 12px; }
+.opening-pulse::before { content: ""; width: 5px; height: 5px; background: #668561; border-radius: 100%; }
+.opening-pulse button { text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .opening-pulse[data-paused="false"]::before { animation: opening-breath 1.2s ease-in-out infinite alternate; }
+  @keyframes opening-breath { to { opacity: .35; } }
 }
 
 /* Keep the information feed recognisable as a simulated Q&A site. Only the cabin uses
@@ -3936,8 +3939,14 @@ button.evidence-card { width: 100%; text-align: left; }
 .window-welcome p { font: 600 18px/1.6 var(--serif); color: #594638; }
 .window-welcome span, .compose-notice { font-size: 12px; color: #786c60; }
 .thread-tip { font-size: 11.5px; color: #726f67; }
-.article-invite .bookmark-ticket { margin: 0; }
-.invite-actions { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+/* Keep the selected sentence visible even when a new speaker brings the thread to its tail. */
+.cabin-paper > .bookmark-ticket { flex: none; display: flex; align-items: baseline; gap: 8px; margin: 3px 0; padding: 4px 10px; }
+.cabin-paper > .bookmark-ticket small { white-space: nowrap; }
+.cabin-paper > .bookmark-ticket q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; }
+.cabin-paper > .bookmark-ticket .ticket-foot { display: none; }
+.opening-transcript { min-height: 100cqh; }
+.opening-transcript .round-thread:not(:empty) { min-height: 0; gap: 8px; }
+.opening-transcript > .room-continue { display: flex; margin: 8px auto 4px; }
 .room-continue { min-height: 0; width: auto; max-width: 200px; height: 34px; padding: 0 16px; border-radius: 999px; }
 .room-flow-content > .room-continue { margin: 8px auto 4px; }
 .chat-compose button:is(.picker-trigger,.compose-diary):not(:disabled) {
