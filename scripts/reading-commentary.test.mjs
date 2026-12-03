@@ -625,3 +625,178 @@ test("V3.6 全库 readingAnswerScripts：点名必接话、收尾不喊缺席宠
   }
   assert.ok(audited >= 10, `应审计到足够多的剧本接力，实际 ${audited}`);
 });
+
+// ---------------------------------------------------------------------------
+// V4.0：七嘴八舌热闹圆桌（常态 roundtable）+ 采样温度分档 + coRead 连续追问不掉线。
+// ---------------------------------------------------------------------------
+
+const rtFriction = "就是导航定位错了，我找不到打电话问他，他就说我";
+const rtPacket = { mode: "reader", turns: [{ speaker: "user", text: rtFriction }] };
+const rtBlock = "怎么办，可以拉黑客户吗";
+const rtBlockPacket = { mode: "reader", turns: [{ speaker: "user", text: rtBlock }] };
+
+test("V4.0 temperature 分档：fact 0.2 / drama·coRead·roundtable 0.95 / 单宠支持 0.85", async () => {
+  let sent;
+  const observe = (b) => (sent = b);
+  const factP = { mode: "reader", reading: bftReading, turns: [{ speaker: "user", text: "这段原文写了什么？" }] };
+  await ask(factP, { speaker: "owl", evidence: bftReading.excerpt }, observe);
+  assert.equal(sent.temperature, 0.2, "fact");
+  assert.equal(sent.max_tokens, 400, "fact");
+  await ask(coReadPacket, { replies: [{ speaker: "shiba", text: "就是！两码事。" }, { speaker: "owl", text: "把选择和命运分开，这账才清。" }] }, observe);
+  assert.equal(sent.temperature, 0.95, "coRead");
+  assert.equal(sent.max_tokens, 900, "coRead");
+  await ask({ mode: "reader", turns: [{ speaker: "user", text: "今天心情不好，被老板骂了" }] }, { replies: [{ speaker: "shiba", text: "摇摇先替你炸毛！" }, { speaker: "owl", text: "到底因为啥骂你？" }] }, observe);
+  assert.equal(sent.temperature, 0.95, "drama");
+  assert.equal(sent.max_tokens, 900, "drama");
+  await ask(rtPacket, { replies: [{ speaker: "purr_cat", text: "最堵的是怕扣钱白跑一趟吧。" }, { speaker: "owl", text: "截图申诉定位异常，这单免责才是真出气。" }] }, observe);
+  assert.equal(sent.temperature, 0.95, "roundtable");
+  assert.equal(sent.max_tokens, 900, "roundtable");
+  await ask({ mode: "reader", turns: [{ speaker: "user", text: "今天有点累，只想有人听。" }] }, { speaker: "purr_cat", text: "我在这儿听着。" }, observe);
+  assert.equal(sent.temperature, 0.85, "single support");
+  assert.equal(sent.max_tokens, 400, "single support");
+});
+
+test("V4.0 常态 roundtable 触发与边界：现实摩擦求助命中，闲聊/陪伴/科普第三人称不命中", () => {
+  // 导航经过：中性情绪 + 他人摩擦经过 → roundtable（非 drama）。
+  const fp = planPetTurn(rtPacket);
+  assert.equal(fp.drama, false);
+  assert.equal(fp.roundtable, true);
+  // 拉黑客户：负面爆点 → drama 或 roundtable，走多宠接力。
+  const bp = planPetTurn(rtBlockPacket);
+  assert.ok(bp.drama || bp.roundtable, "拉黑客户应走多宠接力");
+  // 边界：这些绝不触发 roundtable，保住单气泡与 <2600 契约。
+  for (const text of [
+    "今天窗外的云很好看。",
+    "楼下有两只蜗牛叠在一起。",
+    "你第一晚用洗碗机也这么狼狈吗？",
+    "明天我能先做什么？",
+    "今天有点累，只想有人听。",
+    "刚看到古代人一天吃两顿饭，那晚上饿了怎么办？有没有懂行的说说。",
+  ]) {
+    assert.equal(planPetTurn({ mode: "reader", turns: [{ speaker: "user", text }] }).roundtable, false, text);
+  }
+});
+
+test("V4.0 requestPetReply：roundtable 解析 2～3 宠接力，全部 24 枚正典贴纸可用，旧单条平滑降级", async () => {
+  let sent;
+  const r = await ask(rtPacket, {
+    replies: [
+      { speaker: "purr_cat", text: "最憋屈的是定位错了还要被数落，怕扣钱白跑一趟吧。", sticker: "nuonuo_comfort" },
+      { speaker: "shiba", text: "拉黑他！惯的什么毛病——圆咕你说是不是！", sticker: "yaoyao_fierce" },
+      { speaker: "owl", text: "拉黑一时爽，平台判你违规扣钱才亏；截图导航漂移和通话记录申诉定位异常，这单免责才是真出气。", sticker: "yuangu_smirk" },
+    ],
+  }, (b) => (sent = b));
+  assert.equal(sent.max_tokens, 900);
+  assert.equal(sent.temperature, 0.95);
+  assert.equal(r.replies.length, 3);
+  assert.equal(new Set(r.replies.map((x) => x.speaker)).size, 3);
+  // 圆桌允许情绪贴纸（comfort/fierce/smirk），不像共读那样纠偏或丢弃。
+  assert.deepEqual(r.replies.map((x) => x.sticker), ["nuonuo_comfort", "yaoyao_fierce", "yuangu_smirk"]);
+  assert.equal(r.speaker, r.replies[0].speaker);
+  assert.equal(r.text, r.replies[0].text);
+  // 圆咕本轮在场，摇摇对它的点名原样保留。
+  assert.match(r.replies[1].text, /圆咕你说是不是/);
+  // 旧单条平滑降级，绝不误抛 invalid_reply。
+  const single = await ask(rtPacket, { speaker: "shiba", text: "先别上头，摇摇陪你捋。" });
+  assert.equal(single.speaker, "shiba");
+  assert.equal(single.replies, undefined);
+  // 未知贴纸静默丢弃，不失败。
+  const unknown = await ask(rtPacket, { replies: [{ speaker: "shiba", text: "定位错了凭什么数落你。", sticker: "yaoyao_angry" }, { speaker: "owl", text: "先截图留证申诉。" }] });
+  assert.equal(unknown.replies[0].sticker, undefined);
+  // 悬空点名缺席糯糯被平滑清理。
+  const dangling = await ask(rtPacket, { replies: [{ speaker: "shiba", text: "定位错了凭什么数落你，糯糯你说是不是？" }, { speaker: "owl", text: "先截图留证申诉，这单免责才是真出气。" }] });
+  assert.ok(!dangling.replies[0].text.includes("糯糯"));
+  assert.match(dangling.replies[0].text, /数落你。$/);
+});
+
+test("V4.0 roundtable 看山亲自出场才挂真实荐帖，其他伙伴不替看山放空炮", async () => {
+  const rtPicks = { mode: "reader", turns: [{ speaker: "user", text: "转转回收那事你们觉得该怎么维权" }] };
+  assert.equal(planPetTurn(rtPicks).roundtable, true);
+  const withK = await ask(rtPicks, {
+    replies: [
+      { speaker: "shiba", text: "压价套路不能惯，摇摇支持你维权！" },
+      { speaker: "kanshan", text: "我在知乎给你找了几篇相关的帖子推荐，点下面咱一起读。", sticker: "kanshan_note" },
+    ],
+    referencedPostIds: [zzTopic.id],
+  });
+  const k = withK.replies.find((x) => x.speaker === "kanshan");
+  assert.ok(k.recommendations?.length >= 1);
+  assert.equal(k.recommendations[0].id, zzTopic.id);
+  const noK = await ask(rtPicks, {
+    replies: [
+      { speaker: "owl", text: "先查同型号真实成交价再出手。看山刚翻到篇帖子，咱点开一块读。" },
+      { speaker: "shiba", text: "对，比完再出手不吃亏。" },
+    ],
+  });
+  assert.ok(!noK.replies[0].text.includes("看山刚翻到"));
+  assert.ok(noK.replies.every((x) => !x.recommendations));
+});
+
+test("V4.0 roundtableSystem：七嘴八舌 2～3 宠、钩子互动、指出问题与代价、黄金 few-shot 合法单行 JSON", () => {
+  const [sys] = petMessages(rtPacket);
+  assert.match(sys.content, /七嘴八舌/);
+  assert.match(sys.content, /2～3 只/);
+  assert.match(sys.content, /200/);
+  assert.match(sys.content, /钩子/);
+  assert.match(sys.content, /盲点|代价/);
+  assert.match(sys.content, /点名必接话/);
+  assert.match(sys.content, /没出场的伙伴/);
+  assert.match(sys.content, /看山亲自出场/);
+  assert.match(sys.content, /不替看山喊/);
+  assert.match(sys.content, /拉黑/);
+  const fewShots = sys.content.split("\n").filter((l) => l.trim().startsWith('{"replies"')).map((l) => JSON.parse(l));
+  assert.ok(fewShots.length >= 1, "应有黄金 few-shot");
+  const golden = fewShots.find((o) => o.replies.length === 3);
+  assert.ok(golden, "应有 3 宠黄金示例");
+  assert.deepEqual(golden.replies.map((x) => x.speaker), ["purr_cat", "shiba", "owl"]);
+  assert.deepEqual(golden.replies.map((x) => x.sticker), ["nuonuo_comfort", "yaoyao_fierce", "yuangu_smirk"]);
+  assert.match(golden.replies[1].text, /拉黑/);
+  assert.match(golden.replies[2].text, /申诉|扣钱/);
+  assert.ok(!/[？?]/.test(golden.replies.map((x) => x.text).join("")), "黄金示例零反问");
+});
+
+test("V4.0 coRead 连续追问不掉线：读完京东外卖第二轮追问仍保留 reading 与 coRead", () => {
+  const first = { speaker: "user", text: "你们怎么看的" };
+  const pet = { speaker: "owl", text: "外卖是存量红海，烧钱买不来忠诚。" };
+  for (const follow of ["这事说到底还是定价和信任的问题", "那以后岂不是更难", "京东外卖现在不火了吗，为什么"]) {
+    const p = { mode: "reader", reading: jdReading, turns: [first, pet, { speaker: "user", text: follow }] };
+    assert.equal(planPetTurn(p).coRead, true, follow);
+    assert.deepEqual(materialForTurn(p).reading, jdReading, follow);
+  }
+});
+
+test("V4.0 coRead 隐私红线：买菜/陪伴/睡觉/过去式用原文第二轮彻底剥离 reading", () => {
+  const first = { speaker: "user", text: "你们怎么看的" };
+  const pet = { speaker: "owl", text: "外卖是存量红海，烧钱买不来忠诚。" };
+  for (const aside of [
+    "我觉得明天该买菜了",
+    "猫猫，我现在只想有人听。",
+    "今晚想睡了。",
+    "昨天我用这段原文做了张卡",
+    "帮我列一份明天买菜的清单。",
+    "我有点害怕，陪陪我",
+  ]) {
+    const p = { mode: "reader", reading: jdReading, turns: [first, pet, { speaker: "user", text: aside }] };
+    assert.equal(planPetTurn(p).coRead, false, aside);
+    const mp = materialForTurn(p);
+    assert.equal(mp.reading, undefined, aside);
+    assert.deepEqual(mp.turns, [{ speaker: "user", text: aside }], aside);
+  }
+});
+
+test("V4.0 coReadSystem：告别播报腔，开口先亮态度、钩子互动，既有契约文案与示例全保留", () => {
+  const [sys] = petMessages(coReadPacket);
+  assert.match(sys.content, /开口先亮/);
+  assert.match(sys.content, /钩子/);
+  assert.match(sys.content, /硬论据/);
+  assert.doesNotMatch(sys.content, /原句说得明白/);
+  // 既有契约不被破坏。
+  assert.match(sys.content, /2～3 只/);
+  assert.match(sys.content, /220/);
+  assert.match(sys.content, /互相点名必接话/);
+  assert.match(sys.content, /示例三/);
+  assert.match(sys.content, /避风塘/);
+  const fewShots = sys.content.split("\n").filter((l) => l.trim().startsWith('{"replies"')).map((l) => JSON.parse(l));
+  assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
+  assert.ok(fewShots.some((o) => o.replies.length === 3), "京东 3 宠示例仍在");
+});

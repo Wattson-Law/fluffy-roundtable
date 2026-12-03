@@ -79,13 +79,52 @@ test("wire contract rejects forged actors, oversized inputs, missing user and re
     reader("字".repeat(401)),
     { mode: "reader", turns: [{ speaker: "system", text: "hi" }] },
     { ...good, mode: "handoff" },
-    { ...good, turns: Array(8).fill(good.turns[0]) },
+    { ...good, turns: Array(13).fill(good.turns[0]) },
     {
       mode: "handoff",
       turns: [...good.turns, { speaker: "owl", text: "A" }, { speaker: "shiba", text: "B" }],
     },
   ])
     assert.equal(parsePetRequest(x), null);
+  // V4.0：窗口扩容到 12 条，12 条合法可解析，13 条才拒收。
+  const twelve = parsePetRequest({ mode: "reader", turns: Array(12).fill(good.turns[0]) });
+  assert.ok(twelve, "12 turns must parse");
+  assert.equal(twelve.turns.length, 12);
+});
+
+// V4.0：3 轮 3 宠接力（12 条）后，首句用户吐槽仍在窗口内，情绪与上下文不断链。
+test("a 3-round 3-pet relay keeps the reader's first complaint inside the 12-turn window", () => {
+  const first = "最近送外卖被客户骂了好难受";
+  const script = [
+    { speaker: "user", text: first },
+    { speaker: "shiba", text: "被客户骂了？摇摇先替你炸毛！" },
+    { speaker: "purr_cat", text: "跑一天还要挨骂，这委屈我接住了。" },
+    { speaker: "owl", text: "到底因为啥骂你？讲讲经过，我帮你拆。" },
+    { speaker: "user", text: "就是导航定位错了，我找不到打电话问他，他就说我" },
+    { speaker: "shiba", text: "定位漂移又不是你的错，凭什么数落你！" },
+    { speaker: "purr_cat", text: "最堵的是怕被扣钱白跑一趟吧，我懂。" },
+    { speaker: "owl", text: "截图导航漂移和通话记录，申诉定位异常这单免责。" },
+    { speaker: "user", text: "有什么办法吗" },
+    { speaker: "shiba", text: "先申诉，摇摇陪你。" },
+    { speaker: "purr_cat", text: "嗯，先把证据留好。" },
+    { speaker: "user", text: "你们觉得我这样行吗" },
+  ];
+  const room = {
+    turns: script.map((t, i) => ({
+      id: `t${i}`,
+      at: 100 + i,
+      via: "model",
+      kind: t.speaker === "user" ? "typed" : "reply",
+      ...t,
+    })),
+  };
+  const pkt = packetForRoom(room, 0, "reader");
+  assert.ok(pkt, "12-turn relay packet must survive");
+  assert.equal(pkt.turns.length, 12);
+  assert.equal(pkt.turns[0].text, first, "首句吐槽不被挤出窗口");
+  const plan = planPetTurn(pkt);
+  assert.equal(plan.emotion, "angry", "情绪沿接力延续，不断链");
+  assert.equal(plan.drama, true);
 });
 const replyAs = (speaker, text = "先陪你坐一会。") =>
   Response.json({ choices: [{ message: { content: JSON.stringify({ speaker, text }) } }] });

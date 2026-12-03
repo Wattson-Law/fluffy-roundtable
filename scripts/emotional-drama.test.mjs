@@ -5,7 +5,7 @@ import * as cabin from "../src/lib/companion.ts";
 import { readTurn, detectEmotion, isNegativeEmotion } from "../src/lib/turn-intent.ts";
 import { planPetTurn } from "../src/lib/pet-turn-plan.ts";
 import { requestPetReply } from "../src/lib/pet-model.ts";
-import { petMessages } from "../src/lib/pet-personas.ts";
+import { PERSONAS, petMessages } from "../src/lib/pet-personas.ts";
 import {
   allCompanionPickTopics,
   findCompanionPickTopic,
@@ -180,6 +180,38 @@ test("pet-personas 源文件精简清爽：不再残留旧茶腔与禁止清单�
   const src = readFileSync(new URL("../src/lib/pet-personas.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法/);
   assert.doesNotMatch(src, /黑名单|严禁/);
+});
+
+test("V4.0 灵魂卡注入「敢」字活人本能：既安慰又敢指出问题，零旧禁词", () => {
+  assert.match(PERSONAS.owl, /指出问题/);
+  assert.match(PERSONAS.owl, /泼清醒冷水/);
+  assert.match(PERSONAS.owl, /盲点|代价/);
+  assert.match(PERSONAS.shiba, /拉黑/);
+  assert.match(PERSONAS.shiba, /江湖气|拍桌炸毛/);
+  assert.match(PERSONAS.purr_cat, /暖但不瞎捧/);
+  assert.match(PERSONAS.purr_cat, /怕扣钱|怕白跑/);
+  assert.match(PERSONAS.kanshan, /领读官/);
+  assert.match(PERSONAS.kanshan, /刘看山（看山）/);
+  for (const s of Object.values(PERSONAS))
+    assert.doesNotMatch(s, /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法|黑名单|严禁/);
+});
+
+test("V4.0 dramaSystem：护短不等于无脑拍马屁，安慰 + 指出问题与代价 + 钩子互动，示例三合法 JSON", () => {
+  const prompt = petMessages(reader("今天心情不好，被老板骂了"))[0].content;
+  assert.match(prompt, /护短不等于无脑拍马屁/);
+  assert.match(prompt, /钩子/);
+  assert.match(prompt, /代价/);
+  assert.match(prompt, /140/);
+  assert.match(prompt, /示例三/);
+  assert.doesNotMatch(prompt, /喝口热的|早点躺下|先不急着讲道理|你的感受很正常|换位思考|你觉得呢/);
+  const fewShots = prompt.split("\n").filter((l) => l.trim().startsWith('{"replies"')).map((l) => JSON.parse(l));
+  assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
+  const three = fewShots.find((o) => o.replies.length === 3 && o.replies[0].speaker === "purr_cat");
+  assert.ok(three, "示例三：糯糯看穿 → 摇摇上头 → 圆咕按住");
+  assert.deepEqual(three.replies.map((x) => x.speaker), ["purr_cat", "shiba", "owl"]);
+  assert.deepEqual(three.replies.map((x) => x.sticker), ["nuonuo_comfort", "yaoyao_fierce", "yuangu_smirk"]);
+  assert.match(three.replies[1].text, /拉黑/);
+  assert.match(three.replies[2].text, /申诉|扣钱/);
 });
 
 test("情绪贴纸档位新增但不破坏 24 枚正典目录，映射严格情绪绑定", () => {

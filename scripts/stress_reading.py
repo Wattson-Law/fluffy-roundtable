@@ -11,6 +11,8 @@ from playwright.async_api import async_playwright, expect, Error
 
 FACT = "狗狗，刚读那篇用了哪两种颜色？分别拿来做什么？"
 TITLE = "两张书签，留下两种读法"
+# 与 src/lib/pet-dialogue.ts 的 LIMIT 同步：1 轮 3 宠接力 = 4 条，12 条稳装 3 整轮。
+WIRE_LIMIT = 12
 
 
 def btn(p, text):
@@ -200,8 +202,15 @@ async def reader(browser, base, i, burst):
         await btn(p, "打开毛茸茸小屋").click()
         await expect(btn(room, "把这段放上桌")).to_be_visible()
         assert not errors and not analyze, (errors, analyze)
-        assert all(1 <= len(x["turns"]) <= 7 for x in packets)
-        assert max(len(x["turns"]) for x in packets) == 7
+        assert all(1 <= len(x["turns"]) <= WIRE_LIMIT for x in packets)
+        # 窗口打满程度与压测轮数一致：最大包出现在「暂缓撤下」那一刻，房里共
+        # burst + 6 条（暂缓草稿 + 两条宠物开场 + burst 连发 + 最新一句及其答复 + 暂缓撤下）。
+        # 窗口取末 WIRE_LIMIT 条再裁到首个用户发言；开头是 1 用户 + 2 宠物，
+        # 恰好切到宠物气泡上时还要再裁掉开头的宠物，故 burst 7/8 时略小于 WIRE_LIMIT。
+        total = burst + 6
+        overflow = max(0, total - WIRE_LIMIT)
+        trimmed = 2 if overflow == 1 else 1 if overflow == 2 else 0
+        assert max(len(x["turns"]) for x in packets) == min(WIRE_LIMIT, total) - trimmed
         assert all(
             "访客[" not in t["text"].replace(token, "")
             for x in packets

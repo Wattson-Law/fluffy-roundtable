@@ -22,7 +22,8 @@ export type PetPacket = {
   reading?: TableReading;
   turns: { speaker: "user" | Speaker; text: string }[];
 };
-const LIMIT = 7;
+// V4.0：1 轮 3 宠接力 = 4 条，12 条稳装 3 整轮，首句吐槽不再被挤出窗口。
+const LIMIT = 12;
 
 export function parsePetRequest(value: unknown): PetPacket | null {
   if (!value || typeof value !== "object") return null;

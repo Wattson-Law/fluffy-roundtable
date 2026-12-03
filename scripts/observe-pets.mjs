@@ -11,7 +11,7 @@ console.log("模型:", status.model);
 let turns = [];
 async function line(text, who) {
   if (text) turns.push({ speaker: "user", text });
-  let slice = turns.slice(-7);
+  let slice = turns.slice(-12);
   slice = slice.slice(slice.findIndex((t) => t.speaker === "user"));
   const r = await fetch(url, {
     method: "POST",

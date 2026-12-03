@@ -61,6 +61,57 @@ function cleanCoReadItem(item: unknown): PetReply | null {
   return { speaker, text, ...(sticker ? { sticker } : {}), ...(emotion ? { emotion } : {}) };
 }
 
+// V4.0 常态圆桌：允许全部 24 枚正典贴纸（未知丢弃），不强制补情绪贴纸，也不做共读那种档位纠偏——
+// 现实摩擦求助里糯糯心疼递纸、摇摇护短拍桌都是贴合的，原样保留。
+function cleanRoundtableItem(item: unknown): PetReply | null {
+  if (!item || typeof item !== "object") return null;
+  const o = item as Record<string, unknown>;
+  const speaker = o.speaker;
+  if (!isPet(speaker)) return null;
+  const raw = typeof o.text === "string" ? o.text.trim() : "";
+  if (!raw || raw.length > 240) return null;
+  const ending = detachedSignOff[speaker];
+  const text = ending ? raw.replace(ending, "$1") : raw;
+  if (!text) return null;
+  const sticker = isValidSticker(o.sticker) ? (o.sticker as StickerId) : undefined;
+  const emotion = EMOTIONS.has(o.emotion as string) ? (o.emotion as TurnEmotion) : undefined;
+  return { speaker, text, ...(sticker ? { sticker } : {}), ...(emotion ? { emotion } : {}) };
+}
+
+// 共读 / 常态圆桌共享的多宠清洗结构：解析 replies[]，speaker 去重、最多 3 条，旧单条平滑降级；
+// 依次悬空点名清理 → 空头荐帖裁剪 → 真实帖子挂载；reply 始终等于 replies[0]。无有效条目返回 null。
+function parseMultiPetRelay(
+  obj: { replies?: unknown; referencedPostIds?: unknown } | null,
+  clean: (item: unknown) => PetReply | null,
+  picks: CompanionPickRef[],
+): PetReply | null {
+  const items = Array.isArray(obj?.replies) ? obj.replies : [obj];
+  const cleaned: PetReply[] = [];
+  const seen = new Set<Speaker>();
+  for (const it of items) {
+    const r = clean(it);
+    if (!r || seen.has(r.speaker)) continue;
+    seen.add(r.speaker);
+    cleaned.push(r);
+    if (cleaned.length >= 3) break;
+  }
+  const sanitized = stripNonKanshanPickTease(sanitizeDanglingPetCue(cleaned));
+  const withPicks = attachPicks(sanitized, picks, obj?.referencedPostIds);
+  if (withPicks.length >= 2) {
+    const first = withPicks[0];
+    return {
+      speaker: first.speaker,
+      text: first.text,
+      ...(first.sticker ? { sticker: first.sticker } : {}),
+      ...(first.emotion ? { emotion: first.emotion } : {}),
+      ...(first.recommendations ? { recommendations: first.recommendations } : {}),
+      replies: withPicks,
+    };
+  }
+  if (withPicks.length === 1) return withPicks[0];
+  return null;
+}
+
 // 看山荐帖挂载：只信真实池子里的帖子。模型给了 referencedPostIds 就按真实 ID 过滤；
 // 全是自编 ID/URL 时回落到服务端本轮的真实匹配，绝不把模型自编内容递给读者。
 function attachPicks(
@@ -151,6 +202,9 @@ export async function requestPetReply(
   const mp = materialForTurn(p, plan);
   // 共读锐评接力只在原句确实被授权递出时触发，与 petMessages 的分支判定保持一致。
   const coRead = plan.coRead && !!mp.reading;
+  const roundtable = plan.roundtable;
+  // V4.0 采样温度分档：证据核查要稳（0.2），多宠接力要活（0.95），单宠支持/handoff 居中（0.85）。
+  const lively = drama || coRead || roundtable;
   const picks = fact ? [] : recommendPicksForTurn(mp.turns, plan.emotion, p.reading?.title);
   const timeout = AbortSignal.timeout(22_000);
   try {
@@ -169,8 +223,9 @@ export async function requestPetReply(
         messages: petMessages(p, plan),
         response_format: { type: "json_object" },
         ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
+        temperature: fact ? 0.2 : lively ? 0.95 : 0.85,
         // 接力轮要装下 2～3 只的 JSON，放宽到 900 绝不截断；普通单气泡仍保持 400。
-        max_tokens: drama || coRead ? 900 : 400,
+        max_tokens: lively ? 900 : 400,
       }),
     });
     if (!r.ok)
@@ -223,30 +278,14 @@ export async function requestPetReply(
     }
     // 圆桌共读锐评：解析 2～3 只不同小动物的 replies[]，旧单条格式平滑兼容，reply 始终等于 replies[0]。
     if (coRead) {
-      const items = Array.isArray(obj?.replies) ? obj.replies : [obj];
-      const cleaned: PetReply[] = [];
-      const seen = new Set<Speaker>();
-      for (const it of items) {
-        const r = cleanCoReadItem(it);
-        if (!r || seen.has(r.speaker)) continue;
-        seen.add(r.speaker);
-        cleaned.push(r);
-        if (cleaned.length >= 3) break;
-      }
-      const sanitized = stripNonKanshanPickTease(sanitizeDanglingPetCue(cleaned));
-      const withPicks = attachPicks(sanitized, picks, obj?.referencedPostIds);
-      if (withPicks.length >= 2) {
-        const first = withPicks[0];
-        return {
-          speaker: first.speaker,
-          text: first.text,
-          ...(first.sticker ? { sticker: first.sticker } : {}),
-          ...(first.emotion ? { emotion: first.emotion } : {}),
-          ...(first.recommendations ? { recommendations: first.recommendations } : {}),
-          replies: withPicks,
-        };
-      }
-      if (withPicks.length === 1) return withPicks[0];
+      const relay = parseMultiPetRelay(obj, cleanCoReadItem, picks);
+      if (relay) return relay;
+      throw new Error("invalid_reply");
+    }
+    // V4.0 常态七嘴八舌圆桌：与共读共享多宠清洗结构，贴纸放宽到全部 24 枚正典，旧单条平滑降级。
+    if (roundtable) {
+      const relay = parseMultiPetRelay(obj, cleanRoundtableItem, picks);
+      if (relay) return relay;
       throw new Error("invalid_reply");
     }
     const speaker: unknown = obj?.speaker;
