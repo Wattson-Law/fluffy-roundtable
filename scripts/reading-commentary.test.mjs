@@ -9,6 +9,7 @@ import { requestPetReply } from "../src/lib/pet-model.ts";
 import * as cabin from "../src/lib/companion.ts";
 import { readTurn } from "../src/lib/turn-intent.ts";
 import { replyToTurn } from "../src/lib/turn-reply.ts";
+import { isValidSticker } from "../src/lib/sticker-pack.ts";
 
 // 旧机械模板：读完文章进圆桌时绝不能再说这些空话。
 const banned = /你想从哪一句聊起|在原回答里的说法|我们一起看看前后文|我把原文放在桌边|可以对着读/;
@@ -799,4 +800,77 @@ test("V4.0 coReadSystem：告别播报腔，开口先亮态度、钩子互动，
   const fewShots = sys.content.split("\n").filter((l) => l.trim().startsWith('{"replies"')).map((l) => JSON.parse(l));
   assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
   assert.ok(fewShots.some((o) => o.replies.length === 3), "京东 3 宠示例仍在");
+});
+
+// ---------------------------------------------------------------------------
+// V4.1：话题延伸交给看山 —— 常态圆桌与共读锐评的第三位「收口开门」。
+// ---------------------------------------------------------------------------
+
+test("V4.1 roundtableSystem：话题延伸交给看山 + 示例二导航数落收口延伸，合法单行 JSON", () => {
+  const [sys] = petMessages(rtPacket);
+  assert.match(sys.content, /话题延伸交给看山/);
+  assert.match(sys.content, /收口开门/);
+  assert.match(sys.content, /示例二/);
+  const fewShots = sys.content
+    .split("\n")
+    .filter((l) => l.trim().startsWith('{"replies"'))
+    .map((l) => JSON.parse(l));
+  assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
+  // 原有拉黑客户黄金示例保持不动。
+  const golden = fewShots.find((o) => o.replies.length === 3 && o.replies[1].speaker === "shiba");
+  assert.ok(golden, "拉黑客户黄金示例仍在");
+  assert.deepEqual(golden.replies.map((x) => x.speaker), ["purr_cat", "shiba", "owl"]);
+  assert.match(golden.replies[1].text, /拉黑/);
+  // 示例二：糯糯接委屈 → 圆咕指口头没凭据+截图留痕 → 看山收口延伸到长期防差评。
+  const two = fewShots.find((o) => o.replies.length === 3 && o.replies[2].speaker === "kanshan");
+  assert.ok(two, "示例二：看山接第三位收口开门");
+  assert.deepEqual(two.replies.map((x) => x.speaker), ["purr_cat", "owl", "kanshan"]);
+  for (const beat of two.replies) assert.ok(isValidSticker(beat.sticker), `合法贴纸 ${beat.sticker}`);
+  assert.match(two.replies[0].text, /委屈|数落/);
+  assert.match(two.replies[1].text, /没凭据|留痕|截图/);
+  assert.match(two.replies[2].text, /差评/);
+  assert.match(two.replies[2].text, /以后|往后|长期/);
+  assert.ok(!/[？?]/.test(two.replies.map((x) => x.text).join("")), "示例二零反问");
+  assert.match(sys.content, /导航/);
+});
+
+test("V4.1 coReadSystem：话题延伸交给看山（陈述式拓展）+ 示例四京东外卖 3 宠共读，零问号零愤怒贴纸", () => {
+  const [sys] = petMessages(jdPacket);
+  assert.match(sys.content, /话题延伸交给看山/);
+  assert.match(sys.content, /收口开门/);
+  assert.match(sys.content, /陈述式/);
+  assert.match(sys.content, /示例四/);
+  assert.ok(
+    sys.content.includes("我不是太懂，京东外卖现在不火了吗，为什么"),
+    "示例四复刻读者追问原句",
+  );
+  const fewShots = sys.content
+    .split("\n")
+    .filter((l) => l.trim().startsWith('{"replies"'))
+    .map((l) => JSON.parse(l));
+  assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
+  const four = fewShots.find((o) => o.replies.length === 3 && o.replies[2].speaker === "kanshan");
+  assert.ok(four, "示例四：看山接第三位收口开门");
+  assert.deepEqual(four.replies.map((x) => x.speaker), ["shiba", "owl", "kanshan"]);
+  assert.deepEqual(
+    four.replies.map((x) => x.sticker),
+    ["yaoyao_curious", "yuangu_smirk", "kanshan_note"],
+  );
+  assert.match(four.replies[0].text, /500亿|5%/);
+  assert.match(four.replies[1].text, /以攻为守/);
+  assert.match(four.replies[1].text, /7FRESH|京喜拼拼/);
+  assert.match(four.replies[2].text, /下半场/);
+  assert.match(four.replies[2].text, /即时零售/);
+  assert.ok(!/[？?]/.test(four.replies.map((x) => x.text).join("")), "示例四零问号");
+  assert.ok(four.replies.every((x) => x.sticker !== "yaoyao_fierce"), "示例四零愤怒贴纸");
+  assert.ok(four.replies.every((x) => coReadStickers.has(x.sticker)), "示例四贴纸全在共读轻松档");
+  // 原有三示例与契约文案全保留：避风塘 2 宠 + 京东 3 宠（owl,shiba,purr_cat）糯糯你看零问号。
+  assert.match(sys.content, /避风塘/);
+  assert.match(sys.content, /示例三/);
+  const three = fewShots.find((o) => o.replies.length === 3 && o.replies[0].speaker === "owl");
+  assert.ok(three, "示例三仍在");
+  assert.deepEqual(three.replies.map((x) => x.speaker), ["owl", "shiba", "purr_cat"]);
+  assert.match(three.replies[1].text, /糯糯你看/);
+  assert.ok(!/[？?]/.test(three.replies.map((x) => x.text).join("")), "示例三零问号");
+  assert.ok(fewShots.some((o) => o.replies.length === 2), "避风塘 2 宠示例仍在");
 });

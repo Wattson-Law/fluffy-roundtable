@@ -441,3 +441,90 @@ test("recommendations 原封不动写入 Turn：settleSpeech / appendRelayReply 
   );
   assert.deepEqual(last(relayed).recommendations, [ref]);
 });
+
+// ---------------------------------------------------------------------------
+// V4.1：看山专属「话题延伸官（收口开门）」编排 + 失业/低谷线索补全。
+// ---------------------------------------------------------------------------
+
+const burnoutLine = "哎，好累，真的受不了了，又失业了感觉人生没有希望了";
+
+test("V4.1 看山灵魂卡：话题延伸官 + 收口开门本能，单气泡 prompt 仍 < 2600", () => {
+  assert.match(PERSONAS.kanshan, /话题延伸/);
+  assert.match(PERSONAS.kanshan, /收口开门/);
+  assert.match(PERSONAS.kanshan, /领读官/);
+  assert.match(PERSONAS.kanshan, /刘看山（看山）/);
+  assert.doesNotMatch(
+    PERSONAS.kanshan,
+    /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法|黑名单|严禁/,
+  );
+  // 单气泡契约：无论是否注入全部灵魂卡，prompt 总长都远低于 2600。
+  for (const text of ["今天有点累，只想有人听。", "今天窗外的云很好看。"]) {
+    const prompt = petMessages(reader(text))[0].content;
+    assert.ok(prompt.length < 2600, `single-bubble prompt ${prompt.length} should stay < 2600`);
+  }
+});
+
+test("V4.1 dramaSystem：话题延伸交给看山 + 示例四复刻失业崩溃原句，看山第三位收口开门", () => {
+  const prompt = petMessages(reader(burnoutLine))[0].content;
+  assert.match(prompt, /话题延伸交给看山/);
+  assert.match(prompt, /收口开门/);
+  assert.match(prompt, /示例四/);
+  assert.ok(prompt.includes(burnoutLine), "示例四复刻用户原句");
+  const fewShots = prompt
+    .split("\n")
+    .filter((l) => l.trim().startsWith('{"replies"'))
+    .map((l) => JSON.parse(l));
+  assert.ok(fewShots.every((o) => Array.isArray(o.replies)), "所有 few-shot 合法单行 JSON");
+  const four = fewShots.find(
+    (o) =>
+      o.replies.length === 3 &&
+      o.replies[0].speaker === "purr_cat" &&
+      o.replies[1].speaker === "owl" &&
+      o.replies[2].speaker === "kanshan",
+  );
+  assert.ok(four, "示例四：看山接第三位收口开门");
+  assert.deepEqual(four.replies.map((x) => x.speaker), ["purr_cat", "owl", "kanshan"]);
+  assert.deepEqual(
+    four.replies.map((x) => x.sticker),
+    ["nuonuo_comfort", "yuangu_smirk", "kanshan_note"],
+  );
+  assert.match(four.replies[0].text, /撑不住|难熬/);
+  assert.match(four.replies[1].text, /切小|过渡岗/);
+  assert.match(four.replies[2].text, /空窗期|过来人/);
+  assert.match(four.replies[2].text, /老本行/);
+  assert.match(four.replies[2].text, /过渡/);
+  // 原有示例一/二/三保持不动，旧禁词零残留。
+  for (const label of ["示例一", "示例二", "示例三"]) assert.match(prompt, new RegExp(label));
+  assert.doesNotMatch(
+    prompt,
+    /沏一壶温茶|茶边|还需核实的是没给出的原因|别附赠问法|黑名单|严禁|喝口热的|早点躺下|先不急着讲道理|你的感受很正常|换位思考|你觉得呢/,
+  );
+});
+
+test("V4.1 失业/低谷原句：负面情绪 + drama 接力 + 看山精准递真实知乎帖；日常累仍单气泡", async () => {
+  assert.ok(isNegativeEmotion(detectEmotion(burnoutLine)), "失业崩溃原句应命中负面情绪");
+  assert.equal(detectEmotion(burnoutLine), "hurt");
+  const p = reader(burnoutLine);
+  assert.equal(planPetTurn(p).drama, true);
+  const picks = recommendPicksForTurn([userTurn(burnoutLine)], detectEmotion(burnoutLine));
+  assert.ok(picks.length >= 1 && picks.length <= 2, `picks ${picks.length}`);
+  assert.ok(picks.every((r) => r.id.startsWith("pick-anxious-")), "应命中精神内耗/职场低谷真实帖");
+  for (const r of picks) assert.ok(findCompanionPickTopic(r.id), r.id);
+  // Layer 4 物理注入：drama 用户消息里真的递出这些帖子。
+  const payload = JSON.parse(petMessages(p)[1].content);
+  const field = payload["看山刚在知乎翻到的相关帖子"];
+  assert.ok(Array.isArray(field) && field.length >= 1);
+  assert.ok(field.every((ref) => ref.id.startsWith("pick-anxious-")));
+  // 每个低谷/失业线索都能独立命中负面情绪。
+  for (const cue of ["受不了", "撑不住", "没有希望", "没希望", "丢了工作", "失业", "被裁", "裁员", "低谷"]) {
+    assert.ok(isNegativeEmotion(detectEmotion(cue)), cue);
+  }
+  // 守卫：「有点累」绝不被新线索吞掉，仍是中性单气泡陪伴。
+  const tired = "今天有点累，只想有人听。";
+  assert.equal(detectEmotion(tired), "neutral");
+  const tp = reader(tired);
+  assert.equal(planPetTurn(tp).drama, false);
+  let sent;
+  await ask(tp, { speaker: "purr_cat", text: "我在这儿听着。" }, (b) => (sent = b));
+  assert.equal(sent.max_tokens, 400);
+});
