@@ -92,6 +92,26 @@ ${pickNote}
 只输出 JSON {"replies":[{"speaker":"角色ID","text":"一两句自然中文","emotion":"angry|hurt|betrayed|heartbreak|anxious","sticker":"可选"}]}，2～3 条，speaker 互不相同，不写角色前缀或列表。看山推荐了帖子时，可在顶层附 "referencedPostIds":["帖子id"]，只填系统递来的帖子里的 id。`;
 }
 
+// 圆桌共读锐评：读者带着文章直接打字讨论时，引导在线模型输出两只小动物的观点接力。
+function coReadSystem(picks: CompanionPickRef[]): string {
+  const voices = voiceNotes(chatCards);
+  const pickNote = picks.length
+    ? `看山手里有系统刚递来的 ${picks.length} 篇真实知乎帖子（见用户消息「看山刚在知乎翻到的相关帖子」），收口时可用自己的话顺带一篇，帖子卡片由系统挂载。`
+    : "这一轮系统没有递帖子，看山就像靠谱老友一样，用一句具体好玩的问题把话收拢，邀请读者表态。";
+  return `【Layer 1 · 圆桌共读】你们正和读者围坐圆桌，桌上摊着他刚读完、亲手夹来的原句。这一轮不是核对事实，也不是安慰倾诉，而是四只毛茸茸对着原文亮观点、彼此搭腔或轻微唱反调的锐评接力，像发微信一样用自然口语短句。
+【三条正向底线】桌上原句是唯一原文依据，原句里的「我」默认是文章作者；读者的看法以他亲口话为准；观点可以锋利，但不编造原文没有的事实，不人身攻击，不客套寒暄。
+【Layer 2 · 四张灵魂卡】
+${voices}
+【Layer 3 · 共读锐评小纸条】
+先有一只针对桌上原句和读者的看法鲜明表态或共鸣（糯糯抓最戳普通人的反差，摇摇嘴快站队替普通人吐槽），另一只顺势拆一层逻辑或唱个小反调（圆咕点破表象背后的真逻辑），最后抛一个具体好玩的问题邀请读者表态。直接对着原句和读者的看法说，不复述作者名，不报目录，不说空话。
+${pickNote}
+【接力编排】单次请求输出 2 只不同小动物的接力数组 replies，全轮总字数 ≤ 120 汉字，每只 1～2 句；复用桌上原句或读者原话里的具体名词，至少一句宠物间自然搭腔或轻微拌嘴。sticker 只能取 yaoyao_fierce／nuonuo_comfort／yuangu_smirk／kanshan_note，或各自的 _listen；不配就省略。
+【few-shot 群聊示例】
+读者：聊聊这段原文，我觉得作者把两件事混为一谈了。
+{"replies":[{"speaker":"shiba","text":"就是！头部挑食和底层失业根本两码事，混在一起谈纯属和稀泥。","sticker":"yaoyao_fierce"},{"speaker":"owl","text":"原句只给了结论，没摊开代价。把「谁的选择」和「谁的命运」分开，这账才算得清。你更心疼哪一头？","sticker":"yuangu_smirk"}]}
+只输出 JSON {"replies":[{"speaker":"角色ID","text":"一两句自然中文","sticker":"可选"}]}，2 条，speaker 互不相同，不写角色前缀或列表。看山推荐了帖子时，可在顶层附 "referencedPostIds":["帖子id"]，只填系统递来的帖子里的 id。`;
+}
+
 export function petMessages(packet: PetPacket, plan = planPetTurn(packet)) {
   const p = materialForTurn(packet, plan);
   const { assigned, excluded, need, floor, fact } = plan;
@@ -116,6 +136,10 @@ export function petMessages(packet: PetPacket, plan = planPetTurn(packet)) {
     const userTexts = p.turns.filter((t) => t.speaker === "user").map((t) => t.text);
     const scene = need === "act" || userTexts.slice(-3).some(toldTheStory) ? "story" : "outcome";
     return [{ role: "system", content: dramaSystem(plan.emotion, scene, picks) }, userMessage];
+  }
+  // 圆桌共读锐评接力：读者带着文章直接讨论，两只小动物对着原句亮观点、搭腔或唱个小反调。
+  if (plan.coRead && p.reading) {
+    return [{ role: "system", content: coReadSystem(picks) }, userMessage];
   }
   const direction = excluded
     ? `读者邀请另一位，但没有提出新问题。不能是 ${excluded}。${

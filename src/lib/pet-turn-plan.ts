@@ -51,14 +51,21 @@ export function planPetTurn(p: PetPacket) {
       : supportNeeds.has(need)
         ? "support"
         : "discuss";
+  // 接力轮不锁死单一说话人（除非读者点名），让摇摇→糯糯→圆咕/看山自然接话。
+  const assigned: Speaker | undefined =
+    p.mode === "reader" ? (drama ? named : (named ?? (fact ? "owl" : lead[need]))) : undefined;
+  // 圆桌共读锐评：读者带着文章直接打字讨论（非事实核查、非负面倾诉、非换人补话、未点名、非陪伴），
+  // 由两只不同小动物对着桌上原句亮观点、搭腔或轻微唱反调。是否真正递出原句仍以 materialForTurn 的授权为准。
+  const coRead =
+    !fact && !drama && p.mode === "reader" && !!p.reading && !assigned && floor === "discuss";
   return {
     fact,
     need,
     floor,
     emotion,
     drama,
-    // 接力轮不锁死单一说话人（除非读者点名），让摇摇→糯糯→圆咕/看山自然接话。
-    assigned: p.mode === "reader" ? (drama ? named : (named ?? (fact ? "owl" : lead[need]))) : undefined,
+    coRead,
+    assigned,
     excluded: p.mode === "handoff" ? last.speaker : undefined,
   };
 }

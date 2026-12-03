@@ -40,6 +40,22 @@ function cleanDramaItem(
   return { speaker, text, emotion, ...(sticker ? { sticker } : {}) };
 }
 
+// 共读锐评接力：清洗一条观点气泡。与负面轮不同，这里不强制补情绪贴纸，保留模型给出的合法装饰即可。
+function cleanCoReadItem(item: unknown): PetReply | null {
+  if (!item || typeof item !== "object") return null;
+  const o = item as Record<string, unknown>;
+  const speaker = o.speaker;
+  if (!isPet(speaker)) return null;
+  const raw = typeof o.text === "string" ? o.text.trim() : "";
+  if (!raw || raw.length > 240) return null;
+  const ending = detachedSignOff[speaker];
+  const text = ending ? raw.replace(ending, "$1") : raw;
+  if (!text) return null;
+  const sticker = isValidSticker(o.sticker) ? (o.sticker as StickerId) : undefined;
+  const emotion = EMOTIONS.has(o.emotion as string) ? (o.emotion as TurnEmotion) : undefined;
+  return { speaker, text, ...(sticker ? { sticker } : {}), ...(emotion ? { emotion } : {}) };
+}
+
 // 看山荐帖挂载：只信真实池子里的帖子。模型给了 referencedPostIds 就按真实 ID 过滤；
 // 全是自编 ID/URL 时回落到服务端本轮的真实匹配，绝不把模型自编内容递给读者。
 function attachPicks(
@@ -81,9 +97,10 @@ export async function requestPetReply(
   if (fact && !p.reading) throw new Error("no_reading");
   // 本轮真实知乎帖子匹配（物理缺省：匹配不到就是空数组，证据核查轮保持纯净）。
   // 与 petMessages 的 Layer 4 注入使用同一份精简上下文，保证递进提示词与挂载完全一致。
-  const picks = fact
-    ? []
-    : recommendPicksForTurn(materialForTurn(p, plan).turns, plan.emotion, p.reading?.title);
+  const mp = materialForTurn(p, plan);
+  // 共读锐评接力只在原句确实被授权递出时触发，与 petMessages 的分支判定保持一致。
+  const coRead = plan.coRead && !!mp.reading;
+  const picks = fact ? [] : recommendPicksForTurn(mp.turns, plan.emotion, p.reading?.title);
   const timeout = AbortSignal.timeout(22_000);
   try {
     const endpoint = config.provider ? hostedEndpoints[config.provider] : PET_ENDPOINT;
@@ -102,7 +119,7 @@ export async function requestPetReply(
         response_format: { type: "json_object" },
         ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
         // 接力轮要装下 2～3 只的 JSON，放宽到 700 绝不截断；普通单气泡仍保持 400。
-        max_tokens: drama ? 700 : 400,
+        max_tokens: drama || coRead ? 700 : 400,
       }),
     });
     if (!r.ok)
@@ -145,6 +162,33 @@ export async function requestPetReply(
           text: first.text,
           ...(first.sticker ? { sticker: first.sticker } : {}),
           emotion: first.emotion,
+          ...(first.recommendations ? { recommendations: first.recommendations } : {}),
+          replies: withPicks,
+        };
+      }
+      if (withPicks.length === 1) return withPicks[0];
+      throw new Error("invalid_reply");
+    }
+    // 圆桌共读锐评：解析 2 只不同小动物的 replies[]，旧单条格式平滑兼容，reply 始终等于 replies[0]。
+    if (coRead) {
+      const items = Array.isArray(obj?.replies) ? obj.replies : [obj];
+      const cleaned: PetReply[] = [];
+      const seen = new Set<Speaker>();
+      for (const it of items) {
+        const r = cleanCoReadItem(it);
+        if (!r || seen.has(r.speaker)) continue;
+        seen.add(r.speaker);
+        cleaned.push(r);
+        if (cleaned.length >= 2) break;
+      }
+      const withPicks = attachPicks(cleaned, picks, obj?.referencedPostIds);
+      if (withPicks.length >= 2) {
+        const first = withPicks[0];
+        return {
+          speaker: first.speaker,
+          text: first.text,
+          ...(first.sticker ? { sticker: first.sticker } : {}),
+          ...(first.emotion ? { emotion: first.emotion } : {}),
           ...(first.recommendations ? { recommendations: first.recommendations } : {}),
           replies: withPicks,
         };
