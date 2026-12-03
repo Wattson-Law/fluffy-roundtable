@@ -5,7 +5,7 @@ import type { ReadingOfTurn, TurnContext, TurnEmotion } from "./turn-intent";
 import type { TableReading } from "./table-reading";
 import { selectComment } from "./reading-evidence.ts";
 import { emotionStickerFor, type StickerId } from "./sticker-pack.ts";
-import { recommendPicksForTurn, type CompanionPickRef } from "./companion-picks.ts";
+import { recommendPicksForTurn, digestForReadingTitle, type CompanionPickRef } from "./companion-picks.ts";
 
 type Reply = {
   speaker: Speaker;
@@ -250,6 +250,106 @@ function dramaRelay(
       ];
 }
 
+// ---------------------------------------------------------------------------
+// 离线公开版「文章提问直接解答」：读者在读某篇知乎话题时提出具体问题，
+// 两只小动物结合真实回答干货直接答出做法/安全性/分辨办法与自己的鲜明立场。
+// 好奇追问的摇摇/糯糯排第一，懂行的圆咕/看山排最后把干货答完落地；
+// 绝不反问甩锅给读者，最后一条永远是有信息量的陈述句，不留悬空问题。
+// ---------------------------------------------------------------------------
+const readingQuestionCue =
+  /为什么|为何|做法|怎么|怎样|真的吗|靠谱|是不是|有没有|能不能|会不会|多少|多大|了吗|真假|真实性|占不占理|占理|值不值|吓人|可怕|有毒|有害|安全|致癌|吗[？?。！!\s]*$/;
+
+type ReadingBeat = { speaker: Speaker; text: string; sticker: StickerId };
+/** 热榜话题精品直答剧本（提炼自快照真实高赞回答），按标题线索命中；避风塘另分安全担忧档。 */
+const readingAnswerScripts: [RegExp, (text: string) => ReadingBeat[]][] = [
+  [
+    /避风塘/,
+    (text) =>
+      /吓人|可怕|有毒|有害|安全|致癌|怕/.test(text)
+        ? [
+            { speaker: "purr_cat", sticker: "nuonuo_listen", text: "味精这词听着是有点吓人，我尾巴都竖起来了。到底安不安全、怎么分辨，圆咕你查过，快说说。" },
+            { speaker: "owl", sticker: "yuangu_curious", text: "我查过营养师的答案：味精就是谷氨酸钠，115℃煮三小时只有0.014%变成焦谷氨酸钠，而它本身无毒；油炸170～200℃只会让它失水发苦沉底，炸不成酥。分辨也简单：正宗金沙是蒜酥加面包糠，颗粒有纤维、蒜香冲鼻；廉价版靠蒜香粉，配料表味精排第一。放心吃蒜香，别被带货视频吓住。" },
+          ]
+        : [
+            { speaker: "shiba", sticker: "yaoyao_curious", text: "我啃过那么多盘，那口酥香是炸蒜给的，味精顶多帮着提鲜。圆咕你翻过做法，说说！" },
+            { speaker: "owl", sticker: "yuangu_curious", text: "我翻了这题的高赞回答：正宗避风塘靠金银蒜酥、豆豉、干辣椒配面包糠起酥，蒜香豆豉香才是灵魂；味精没淀粉没蛋白，高温只会焦苦沉底，根本炸不成金沙，顶多出锅前抖一点提鲜。说全是味精炸的是营销号带货的吓人话。" },
+          ],
+  ],
+  [
+    /DeepSeek|昇腾/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "国产卡真能按最高标准跑 AI 了？差多少、能不能赚钱，圆咕你算过账，摊开说说！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "我翻过高赞实测：同样条件下昇腾单卡吞吐7409对英伟达17840，单流137.9对238.9，每卡时收入17.6对47.5美元；追平100块英伟达要约241块昇腾。用户体感不大，企业账差2.4倍。开源把工程能力搬过去是真进步，但能不能持续进化、自己造血才是关键。" },
+    ],
+  ],
+  [
+    /黄渤|横店/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "黄渤真没戏拍了？那横店小演员咋办，圆咕你拆过这题，说说！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "两回事：黄渤每周还有好几个本子，推掉九成片约，是挑不到好戏的主动选择；横店是剧组不敢投中成本项目，底层真没活干。群演纯劳务27～40万，AI生成不超20万，背景板群演先被替代。别把头部挑食和底层命运混成一锅失业时代。" },
+    ],
+  ],
+  [
+    /RTX\s*5090|转转/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "道个歉就能挽回信任？我卖二手也怕被刀，圆咕你扒过这事的底，说说！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "我翻过实测：5090现场原始报价8888，后期配音抬到13500，同期二手成交超2万；道歉信把压价说成行情疏忽，道歉含量几乎为零。转转是58嫡系，虚高引流、到货压价是惯用套路。卖前先查同型号真实成交价，比完再出手。" },
+    ],
+  ],
+  [
+    /大闹天宫|猴哥/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "俺老孙凭啥不占理？说好的齐天大圣转头给弼马温，这不耍猴吗！圆咕你把两派的账摊开。" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "高分两派：5192赞站原作，吴承恩自己写猴子道歉赎罪，硬塑造成全程正义，后期和天庭称兄道弟就圆不回来；844赞拆元规则，天条凭什么就是理，按拳头大有理的真规则天庭先出尔反尔。占不占理，先看拿谁的尺子量。" },
+    ],
+  ],
+  [
+    /京东.*外卖|外卖.*京东/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "500亿才换5%份额，这钱烧得值不值？圆咕你翻过两边的账，说说！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "外卖是存量红海，只认价格，烧钱买不来忠诚。一派说自伤八百杀敌一千，吓退美团也算赢；另一派翻出7FRESH、京喜拼拼一年就凉的老底——京东缺的不是钱，是把钱花对地方的能力。" },
+    ],
+  ],
+  [
+    /科研城市|自然指数/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "十强占六席，听着真提气！可这榜单到底量的是啥，圆咕你查过，说说！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "自然指数只数145本顶尖期刊的论文份额，比的是产出排面：北京连续十年霸榜，人口多大学集中数量自然赢。但论文份额和从0到1的原创是两回事，欧美在生物医药产业化还攥着优势。提气可以，别把排面当全部实力。" },
+    ],
+  ],
+  [
+    /国补/,
+    () => [
+      { speaker: "shiba", sticker: "yaoyao_curious", text: "27年国补真要全取消？我还等着换电脑呢，圆咕你查过消息，给个准话！" },
+      { speaker: "owl", sticker: "yuangu_curious", text: "不是取消，是转形式：从补价格改成税收优惠、贷款贴息和区域补贴。内存涨价把售价顶高了，手机三季度出货降15.2%，再补像替涨价背书；七成补贴销量是提前挪的需求。买前记真实价位，看穿先涨后补再下手。" },
+    ],
+  ],
+];
+
+/** 取干货摘要的前几句完整话（句界截断），供池内非精品话题的通用直答收尾。 */
+function digestCore(digest: string, cap: number): string {
+  let out = "";
+  for (const s of digest.split(/(?<=[。！？])/u).filter(Boolean)) {
+    if (out && [...(out + s)].length > cap) break;
+    out += s;
+    if ([...out].length >= cap) break;
+  }
+  return out || [...digest].slice(0, cap).join("");
+}
+
+function readingAnswerRelay(text: string, reading: TableReading): Reply[] | undefined {
+  if (!readingQuestionCue.test(text)) return undefined;
+  const beats = readingAnswerScripts.find(([re]) => re.test(reading.title))?.[1](text);
+  if (beats) return beats.map((b) => ({ ...b }));
+  // 池内但没有精品剧本的话题：用真实回答干货摘要做通用直答，物理缺省不硬编。
+  const digest = digestForReadingTitle(reading.title);
+  if (!digest) return undefined;
+  return [
+    { speaker: "shiba", sticker: "yaoyao_curious", text: "这题到底怎么回事？圆咕你刚翻完这帖的高赞回答，给个准话！" },
+    { speaker: "owl", sticker: "yuangu_curious", text: `我翻完这题的高赞回答，关键干货是：${digestCore(digest, 100)}先按这些事实读，别被标题带着走。` },
+  ];
+}
+
 export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn, reading?: TableReading | null): Reply {
   const { need, willing, barrier } = turn.next,
     speaker = turn.named ?? byNeed[need];
@@ -336,6 +436,11 @@ export function replyToTurn(room: Room, text: string, turn: ReadingOfTurn, readi
     }
     case "ack":
       if (reading) {
+        // 文章页具体提问：2 宠直接答干货与立场（非负面情绪轮），绝不反问甩锅给读者。
+        if (!isNegativeEmotion(turn.emotion)) {
+          const relay = readingAnswerRelay(text, reading);
+          if (relay) return { ...relay[0], replies: relay };
+        }
         const thought = text.replace(/^我(?:觉得|认为|看)/, "").replace(/[，。！？\s]+$/u, "").slice(0, 60);
         if (/剧本/.test(text) && /戏|影视|电影|演员/.test(reading.title))
           return line("剧本悬不悬，我会看角色做选择时像不像个活人。演员能把一句话演真，却补不上人物为什么非这么做。你最近是被哪场戏劝退的？");

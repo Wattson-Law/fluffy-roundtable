@@ -40,6 +40,8 @@ function cleanDramaItem(
   return { speaker, text, emotion, ...(sticker ? { sticker } : {}) };
 }
 
+// 共读贴纸走轻松/好奇/机智档；护短拍桌、心疼递纸、打盹留给情绪轮，共读里丢弃。
+const CO_READ_STICKER_MOODS = /_(?:curious|listen|cheer|wave|offer|smirk|note)$/;
 // 共读锐评接力：清洗一条观点气泡。与负面轮不同，这里不强制补情绪贴纸，保留模型给出的合法装饰即可。
 function cleanCoReadItem(item: unknown): PetReply | null {
   if (!item || typeof item !== "object") return null;
@@ -51,7 +53,10 @@ function cleanCoReadItem(item: unknown): PetReply | null {
   const ending = detachedSignOff[speaker];
   const text = ending ? raw.replace(ending, "$1") : raw;
   if (!text) return null;
-  const sticker = isValidSticker(o.sticker) ? (o.sticker as StickerId) : undefined;
+  let sticker = isValidSticker(o.sticker) ? (o.sticker as StickerId) : undefined;
+  // 聊美食科技观点误配愤怒拍桌时自动纠偏成好奇凑近，绝不让共读冒出护短拍桌。
+  if (sticker === "yaoyao_fierce") sticker = "yaoyao_curious";
+  else if (sticker && !CO_READ_STICKER_MOODS.test(sticker)) sticker = undefined;
   const emotion = EMOTIONS.has(o.emotion as string) ? (o.emotion as TurnEmotion) : undefined;
   return { speaker, text, ...(sticker ? { sticker } : {}), ...(emotion ? { emotion } : {}) };
 }

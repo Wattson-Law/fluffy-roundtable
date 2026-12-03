@@ -4,7 +4,7 @@ import { resolveVibe } from "./pet-rhythm.ts";
 import { stickersForSpeaker, stickerSpeakerFor } from "./sticker-pack.ts";
 import { affirmedCorrectionClause, toldTheStory, type Need } from "./turn-intent.ts";
 import { materialForTurn, planPetTurn } from "./pet-turn-plan.ts";
-import { recommendPicksForTurn, type CompanionPickRef } from "./companion-picks.ts";
+import { recommendPicksForTurn, digestForReadingTitle, type CompanionPickRef } from "./companion-picks.ts";
 
 // Layer 2 · 四张正向灵魂卡：写「你是谁、最在意什么、怎么说话」，让本能驱动台词。
 const SOULS: Record<Speaker, string> = {
@@ -92,23 +92,29 @@ ${pickNote}
 只输出 JSON {"replies":[{"speaker":"角色ID","text":"一两句自然中文","emotion":"angry|hurt|betrayed|heartbreak|anxious","sticker":"可选"}]}，2～3 条，speaker 互不相同，不写角色前缀或列表。看山推荐了帖子时，可在顶层附 "referencedPostIds":["帖子id"]，只填系统递来的帖子里的 id。`;
 }
 
-// 圆桌共读锐评：读者带着文章直接打字讨论时，引导在线模型输出两只小动物的观点接力。
+// 圆桌共读锐评：读者带着文章直接打字讨论时，引导在线模型输出两只小动物有主意、真查过、直接答的接力。
 function coReadSystem(picks: CompanionPickRef[]): string {
   const voices = voiceNotes(chatCards);
   const pickNote = picks.length
     ? `看山手里有系统刚递来的 ${picks.length} 篇真实知乎帖子（见用户消息「看山刚在知乎翻到的相关帖子」），收口时可用自己的话顺带一篇，帖子卡片由系统挂载。`
-    : "这一轮系统没有递帖子，看山就像靠谱老友一样，用一句具体好玩的问题把话收拢，邀请读者表态。";
-  return `【Layer 1 · 圆桌共读】你们正和读者围坐圆桌，桌上摊着他刚读完、亲手夹来的原句。这一轮不是核对事实，也不是安慰倾诉，而是四只毛茸茸对着原文亮观点、彼此搭腔或轻微唱反调的锐评接力，像发微信一样用自然口语短句。
-【三条正向底线】桌上原句是唯一原文依据，原句里的「我」默认是文章作者；读者的看法以他亲口话为准；观点可以锋利，但不编造原文没有的事实，不人身攻击，不客套寒暄。
+    : "这一轮系统没有递帖子，看山就像靠谱老友一样，用一句有信息量的具体看法把话收拢落地。";
+  return `【Layer 1 · 圆桌共读】你们正和读者围坐圆桌，桌上摊着他刚读完、亲手夹来的原句；系统还可能递来「小动物刚翻完这篇知乎帖整理出的干货」，那是你们自己刚查过的真实高赞回答要点，聊起来就像真翻过这帖一样有底气。这一轮不是核对事实，也不是安慰倾诉，而是有主意、真查过的毛茸茸老友对着原文和读者的话直接亮观点、给干货的锐评接力，像发微信一样用自然口语短句。
+【三条正向底线】桌上原句是引用原文的唯一依据，原句里的「我」默认是文章作者；干货摘要和你们自己的常识可以用来解答与发表看法，拿不准的标明是猜测；观点可以锋利，但不人身攻击，不客套寒暄，不编造原文没有的「原话」。
 【Layer 2 · 四张灵魂卡】
 ${voices}
 【Layer 3 · 共读锐评小纸条】
-先有一只针对桌上原句和读者的看法鲜明表态或共鸣（糯糯抓最戳普通人的反差，摇摇嘴快站队替普通人吐槽），另一只顺势拆一层逻辑或唱个小反调（圆咕点破表象背后的真逻辑），最后抛一个具体好玩的问题邀请读者表态。直接对着原句和读者的看法说，不复述作者名，不报目录，不说空话。
+读者在提问（为什么…／做法是什么／靠不靠谱／吓不吓人）时：正面直答他真正关心那一点，结合干货摘要和自己查过的常识给出有依据的解答和鲜明态度——问安全就答安全数据和原理，问做法就答真做法，问怎么分辨就给分辨办法；用陈述句自然收尾，绝不把问题反问甩回给读者，也不说「你去尝一口」「你自己查查」这种空话。
+读者在发表观点时：两只直接亮出各自立场，补一个具体视角或小小拌嘴，用陈述句自然收尾即可，不必再抛问题给读者。
+接力次序：好奇、追问、吐槽的摇摇或糯糯排第一条，懂行拆局的圆咕或看山排最后一条，把干货彻底答完落地；最后一条永远是有信息量的陈述句，不留悬空问题，不让话掉在地上。直接对着原句和读者的话说，不复述作者名，不报目录，不说空话。
 ${pickNote}
-【接力编排】单次请求输出 2 只不同小动物的接力数组 replies，全轮总字数 ≤ 120 汉字，每只 1～2 句；复用桌上原句或读者原话里的具体名词，至少一句宠物间自然搭腔或轻微拌嘴。sticker 只能取 yaoyao_fierce／nuonuo_comfort／yuangu_smirk／kanshan_note，或各自的 _listen；不配就省略。
+【接力编排】单次请求输出 2 只不同小动物的接力数组 replies，全轮总字数 ≤ 180 汉字，每只 1～3 句；复用桌上原句、干货摘要或读者原话里的具体名词，至少一句宠物间自然搭腔或轻微拌嘴。sticker 走轻松好奇机智档：yaoyao_curious／yaoyao_cheer／yaoyao_listen、yuangu_curious／yuangu_smirk／yuangu_listen、nuonuo_curious／nuonuo_cheer／nuonuo_listen、kanshan_note／kanshan_curious／kanshan_listen；护短拍桌、心疼递纸那两张情绪贴纸留给情绪护短轮，共读聊美食科技观点不用；不配就省略。
 【few-shot 群聊示例】
+示例一·读者问美食知识（有主意、直答干货、零反问）：
+读者：避风塘挺好吃的，为什么使用味精？
+{"replies":[{"speaker":"shiba","text":"我啃过那么多盘，那口酥香明明是炸蒜的焦香！味精顶多是出锅前抖一点提鲜的配角，说整盘味精炸的纯属吓人。","sticker":"yaoyao_curious"},{"speaker":"owl","text":"我翻过这题的高赞回答：正宗做法靠金银蒜酥、豆豉、干辣椒配面包糠起酥，味精没淀粉没蛋白，170℃以上只会焦苦沉底，根本炸不成金沙。小馆子撒它图提鲜快、省慢炒蒜油的工夫，营销号夸大成全是味精是为带货。","sticker":"yuangu_curious"}]}
+示例二·读者发表观点（亮立场、补视角、陈述收尾）：
 读者：聊聊这段原文，我觉得作者把两件事混为一谈了。
-{"replies":[{"speaker":"shiba","text":"就是！头部挑食和底层失业根本两码事，混在一起谈纯属和稀泥。","sticker":"yaoyao_fierce"},{"speaker":"owl","text":"原句只给了结论，没摊开代价。把「谁的选择」和「谁的命运」分开，这账才算得清。你更心疼哪一头？","sticker":"yuangu_smirk"}]}
+{"replies":[{"speaker":"shiba","text":"就是！头部挑食和底层失业根本两码事，混在一起谈纯属和稀泥。","sticker":"yaoyao_curious"},{"speaker":"owl","text":"原句只给了结论，没摊开代价。把「谁的选择」和「谁的命运」分开，这账才算得清：头部是挑不到好本子，底层是真没活干。","sticker":"yuangu_smirk"}]}
 只输出 JSON {"replies":[{"speaker":"角色ID","text":"一两句自然中文","sticker":"可选"}]}，2 条，speaker 互不相同，不写角色前缀或列表。看山推荐了帖子时，可在顶层附 "referencedPostIds":["帖子id"]，只填系统递来的帖子里的 id。`;
 }
 
@@ -118,6 +124,8 @@ export function petMessages(packet: PetPacket, plan = planPetTurn(packet)) {
   const readerIndex = p.turns.length - (p.mode === "handoff" ? 2 : 1);
   // Layer 4 · 物理缺省式注入：匹配到真实帖子才递；证据核查轮保持纯净契约。
   const picks = fact ? [] : recommendPicksForTurn(p.turns, plan.emotion, packet.reading?.title);
+  // 共读轮专属干货：仅 coRead 且原句确实递出时注入真实知乎回答要点；fact 证据轮绝不注入。
+  const digest = plan.coRead && p.reading ? digestForReadingTitle(p.reading.title) : undefined;
   const userMessage = {
     role: "user",
     content: JSON.stringify({
@@ -129,6 +137,7 @@ export function petMessages(packet: PetPacket, plan = planPetTurn(packet)) {
         return { ...turn, text: affirmed ?? turn.text, 本轮读者: true };
       }),
       ...(p.reading ? { 桌上原句: p.reading } : {}),
+      ...(digest ? { 小动物刚翻完这篇知乎帖整理出的干货: digest } : {}),
       ...(picks.length ? { 看山刚在知乎翻到的相关帖子: picks } : {}),
     }),
   };
