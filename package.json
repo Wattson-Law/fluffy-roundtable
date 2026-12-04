@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
-    "start": "next start -p 3100",
+    "start": "node -e \"const{spawn}=require('node:child_process');const c=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','-p',process.env.PORT||'3100'],{stdio:'inherit'});for(const s of['SIGINT','SIGTERM'])process.on(s,()=>c.kill(s));c.on('exit',x=>process.exit(x??0))\"",
     "typecheck": "tsc --noEmit",
     "test:companion:api": "node scripts/verify_companion_api.mjs",
     "test:companion": "node --test scripts/companion.test.mjs scripts/intent.test.mjs scripts/trial.test.mjs scripts/pet-dialogue.test.mjs scripts/reading-pressure.test.mjs scripts/handoff-intent.test.mjs scripts/shared-memory.test.mjs scripts/listening-topics.test.mjs scripts/reader-thoughts.test.mjs scripts/session-reading.test.mjs scripts/zhihu-local-reader.test.mjs",
