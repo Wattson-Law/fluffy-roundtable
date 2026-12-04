@@ -1236,3 +1236,49 @@
 }
 .chat-compose :is(.picker-trigger,.compose-diary):is(:hover,:focus-visible,[aria-expanded="true"]) { background: #f5ece1; }
 .chat-compose button.compose-send { width: auto; height: 32px; padding: 0 15px; border-radius: 999px; font-weight: 600; }
+
+/* V4.2: always-visible live-model badge beside the cabin title. Shrinks before the controls do. */
+.model-live-pill {
+  display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 8px; border-radius: 99px; border: 1px solid #b9d3b0;
+  background: #eef6ea; color: #3f6a37; font-size: 11px; line-height: 18px; font-weight: 600;
+}
+.model-live-pill:before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 100%; background: #4f9a43; box-shadow: 0 0 0 2px #4f9a4326; }
+@media (max-width: 420px) {
+  .room-title h2 { flex: none; }
+  .model-live-pill { font-size: 10px; padding: 0 6px; max-width: 84px; }
+  .room-title .rest-trigger { padding: 0 8px; }
+}
+
+/* V4.2: optional Zhihu sign-in in the masthead (only on a server edition with OAuth configured). */
+.reading-mast nav .reader-account {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 128px; min-height: 30px;
+  padding: 0 9px; border: 1px solid var(--edge); border-radius: 99px; background: #fffaf2;
+  color: #6f4a22; font-size: 12px; text-decoration: none; white-space: nowrap;
+}
+.reading-mast nav .reader-account em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .reading-mast nav .reader-account { padding: 0 6px; min-height: 29px; }
+  .reading-mast nav .reader-account em { display: none; }
+}
+.reader-library .library-privacy { font-size: 13px; color: #5f5244; margin: 0 0 10px; line-height: 1.7; }
+.reader-library .library-note { font-size: 13px; color: #7a5a36; background: #fbf3e4; border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+.reader-library .library-section h3 { font: 650 14px/1.5 var(--ui); margin: 10px 0 6px; color: #4a3b2c; }
+.reader-library .library-section ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.reader-library .library-section li {
+  display: flex; gap: 10px; align-items: flex-start; justify-content: space-between;
+  border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; background: #fffdf9;
+}
+.reader-library .library-section li > div { min-width: 0; display: grid; gap: 2px; }
+.reader-library .library-section small { color: #8a7a68; font-size: 11px; }
+.reader-library .library-section b { font-size: 14px; overflow-wrap: anywhere; }
+.reader-library .library-section p { margin: 0; font-size: 12px; color: #6b5f52; overflow-wrap: anywhere; }
+.reader-library .library-section li > button {
+  flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: #845322;
+  background: #fbefda; border-radius: 99px; padding: 5px 10px; white-space: nowrap;
+}
+.reader-library .library-logout { margin-top: 14px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #8a6a50; text-decoration: underline; }
+@media (max-width: 420px) {
+  .reader-library .library-section li { flex-direction: column; }
+}

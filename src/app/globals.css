@@ -68,3 +68,12 @@ mark.evidence {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* V4.2: warm error / not-found pages */
+.warm-stop { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: #f6efe3; color: #4a3b2c; }
+.warm-stop > div { max-width: 420px; text-align: center; background: #fffaf2; border: 1px solid #e6d6bf; border-radius: 18px; padding: 28px 22px; box-shadow: 0 10px 30px #8a6a4018; }
+.warm-stop h1 { font-size: 20px; font-weight: 700; margin: 4px 0 8px; }
+.warm-stop p { font-size: 14px; line-height: 1.75; margin: 0; }
+.warm-stop .warm-stop-emoji { font-size: 34px; }
+.warm-stop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.warm-stop-actions button, .warm-stop-actions a { border: 1px solid #e0cdb2; background: #fbefda; color: #845322; border-radius: 99px; padding: 6px 14px; font-size: 13px; text-decoration: none; }

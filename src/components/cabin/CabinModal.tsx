@@ -34,6 +34,16 @@ type ArticleControls = {
   choosing: boolean;
 };
 
+/** A short, judge-readable name for the live model id, e.g. deepseek-chat → DeepSeek. */
+export function modelLabel(id: string): string {
+  const m = id.toLowerCase();
+  if (m.includes("deepseek")) return "DeepSeek";
+  if (m.includes("qwen") || m.includes("tongyi")) return "通义千问";
+  if (m.includes("glm")) return "GLM";
+  if (m.includes("kimi") || m.includes("moonshot")) return "Kimi";
+  return "真模型";
+}
+
 export function CabinModal({
   room,
   draft,
@@ -247,6 +257,11 @@ export function CabinModal({
         <div className="roof-words">THE READING ROOM</div>
         <header className="room-title">
           <h2>毛茸茸圆桌</h2>
+          {chat?.model && (
+            <small className="model-live-pill" title={`真模型在线 · ${chat.model}`} aria-label={`${modelLabel(chat.model)} 真模型在线`}>
+              {modelLabel(chat.model)} 在线
+            </small>
+          )}
           {onSticker && (
             <>
               <small className={`vibe-pill${chat?.model ? " pet-test-floor" : ""}`} data-vibe={vibe}

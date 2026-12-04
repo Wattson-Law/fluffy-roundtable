@@ -5,6 +5,14 @@ import type { CatBadgeTheme, HotItem, ReadingTrailItem, ZhihuItem } from "@/type
 import commentaries from "../data/reading-commentaries.json" with { type: "json" };
 
 const topics = snapshot.topics;
+/** Honest label for a bundled snapshot: the Beijing-time day it was actually synced, e.g. 「12月2日实采快照」. */
+export function snapshotDayLabel(syncedAt: string | undefined): string {
+  const t = Date.parse(syncedAt ?? "");
+  if (!Number.isFinite(t)) return "实采快照";
+  const d = new Date(t + 8 * 3_600_000);
+  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日实采快照`;
+}
+export const hotSnapshotLabel = snapshotDayLabel((snapshot as { syncedAt?: string }).syncedAt);
 export const hotQuestions: HotItem[] = topics.map(({answers: _answers, ...topic}) => topic);
 // Existing editorial question and sample permalinks remain valid, but never masquerade as Zhihu results.
 export const knownTopics = [...hotQuestions, ...editorialTopics];

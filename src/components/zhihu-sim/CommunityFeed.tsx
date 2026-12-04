@@ -1,7 +1,7 @@
 "use client";
 import { ArrowUpRight, Check } from "lucide-react";
 import { HotFeedList } from "./HotFeedList";
-import { hotQuestions } from "@/lib/hot-feed-data";
+import { hotQuestions, hotSnapshotLabel } from "@/lib/hot-feed-data";
 import { sampleItems } from "@/lib/reading-samples";
 import type { HotItem, ZhihuItem } from "@/types";
 
@@ -14,7 +14,7 @@ export function CommunityFeed({ tab, readUrls, onHot, onSample }: {
   return (
     <section className="community-feed" aria-label="阅读信息流">
       <header className="feed-heading">
-        <b>{tab === "hot" ? "今日知乎热榜" : "编辑推荐"}</b>
+        <b>{tab === "hot" ? `知乎热榜 · ${hotSnapshotLabel}` : "编辑推荐"}</b>
       </header>
       {tab === "hot" ? <HotFeedList items={hotQuestions} onOpen={onHot} /> : <>
         <div className="editorial-stream sample-shelf">

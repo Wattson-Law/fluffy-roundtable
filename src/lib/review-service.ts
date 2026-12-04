@@ -36,6 +36,11 @@ export function reviewHealth(e: Env = process.env) {
 }
 const deny = (code: string, status: number, more: Record<string,string> = {}) =>
   Response.json({error:code}, {status,headers:{"Cache-Control":"private, no-store",...more}});
+// Optional reader sign-in. Tokens stay in an encrypted HttpOnly cookie; the judge invitation still applies.
+export const zhihuAuthRoutes = ["/api/auth/zhihu/login", "/api/auth/zhihu/callback", "/api/auth/zhihu/me", "/api/auth/zhihu/logout"];
+export const PUBLIC_EXHIBIT_URL = "https://wattson-law.github.io/fluffy-roundtable/";
+// Shown when an in-app browser (WeChat, Feishu, Zhihu) swallows the Basic-auth prompt. No secret or invite inside.
+const INVITE_PAGE = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>毛茸茸圆桌 · 评审入口</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6efe3;color:#4a3b2c;font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:420px;margin:24px 16px;padding:26px 22px;background:#fffaf2;border:1px solid #e6d6bf;border-radius:18px;box-shadow:0 10px 30px #8a6a4018}h1{font-size:20px;margin:0 0 6px}ol{padding-left:20px;margin:10px 0}b{color:#8a5a2b}a{color:#a0522d}.alt{margin-top:16px;padding-top:12px;border-top:1px dashed #e0cdb2;font-size:14px}</style></head><body><main><h1>糯糯在门口等你 🐾</h1><p>这里是评委专用的在线小屋，需要先输入展台口令。</p><ol><li>如果没有弹出登录框（微信、飞书、知乎内置浏览器常会这样），请点右上角 <b>···</b>，选择「<b>在系统浏览器中打开</b>」。</li><li>用户名填 <b>judge</b>，密码填评审邀请里的口令。</li></ol><p class="alt">没有口令也没关系：<a href="${PUBLIC_EXHIBIT_URL}" rel="noreferrer">打开公开免密体验站 →</a><br>四位伙伴同样在那里陪你读热榜。</p></main></body></html>`;
 const digest = (value: string) => createHash("sha256").update(value).digest();
 export function reviewAccess(r: Request, e: Env = process.env): Response | null {
   if (!reviewDeployment(e)) return null;
@@ -43,10 +48,16 @@ export function reviewAccess(r: Request, e: Env = process.env): Response | null 
   const site = origin(e)!;
   if (r.headers.get("host")?.toLowerCase() !== site.host) return deny("wrong_site",403);
   const expected = "Basic " + Buffer.from("judge:" + e.REVIEW_INVITE).toString("base64");
-  if (!timingSafeEqual(digest(r.headers.get("authorization") || ""), digest(expected)))
-    return deny("invite_required",401,{"WWW-Authenticate":'Basic realm="Fluffy reading room", charset="UTF-8"'});
-  const api = new URL(r.url).pathname.startsWith("/api/");
-  if ((api && r.headers.get("sec-fetch-site") === "cross-site") ||
+  const pathname = new URL(r.url).pathname, api = pathname.startsWith("/api/");
+  if (!timingSafeEqual(digest(r.headers.get("authorization") || ""), digest(expected))) {
+    const challenge = {"WWW-Authenticate":'Basic realm="Fluffy reading room", charset="UTF-8"'};
+    if (!api && (r.headers.get("accept") || "").includes("text/html"))
+      return new Response(INVITE_PAGE, {status:401,headers:{"Cache-Control":"private, no-store","Content-Type":"text/html; charset=utf-8",...challenge}});
+    return deny("invite_required",401,challenge);
+  }
+  // Zhihu's authorization page 302s back as a top-level cross-site GET; every other API stays same-site only.
+  const zhihuReturn = r.method === "GET" && pathname === "/api/auth/zhihu/callback";
+  if ((api && !zhihuReturn && r.headers.get("sec-fetch-site") === "cross-site") ||
       (!["GET","HEAD"].includes(r.method) && r.headers.get("origin") !== site.origin)) return deny("wrong_site",403);
   return null;
 }
@@ -67,7 +78,7 @@ export function budget(perMinute: number, perDay: number) {
 }
 type Budgets = { chat: ReturnType<typeof budget>; catalog: ReturnType<typeof budget> };
 const state = globalThis as typeof globalThis & { __fluffyReviewBudget?: Budgets };
-export const reviewBudget = state.__fluffyReviewBudget ??= { chat: budget(8, 80), catalog: budget(16, 160) };
+export const reviewBudget = state.__fluffyReviewBudget ??= { chat: budget(30, 600), catalog: budget(40, 800) };
 
 /** Limit bytes while reading, including requests with no Content-Length. */
 export async function readJson(r: Request, limit: number): Promise<{ok:true;value:unknown}|{ok:false;status:number}> {

@@ -19,6 +19,7 @@ import { leavesReading } from "@/lib/turn-intent";
 import { getBook, updateBook } from "@/lib/storage";
 
 import { publicExhibit } from "@/lib/public-exhibit";
+import { anySignal, timeoutSignal } from "@/lib/abort-any";
 
 const endpoint = "/api/roundtable/chat";
 const reasons: Record<string, string> = {
@@ -85,7 +86,7 @@ export function usePetDialogue() {
     }
     const c = new AbortController();
     void fetch(endpoint, {
-      signal: AbortSignal.any([c.signal, AbortSignal.timeout(6000)]),
+      signal: anySignal([c.signal, timeoutSignal(6000)]),
       cache: "no-store",
     })
       .then((r) => r.json())
@@ -137,7 +138,7 @@ export function usePetDialogue() {
       ids: ids.current,
       reading: sharedFor(room),
     });
-    const deadline = AbortSignal.timeout(26000);
+    const deadline = timeoutSignal(26000);
     const c = new AbortController();
     active.current = c;
     setBusy(true);
@@ -147,7 +148,7 @@ export function usePetDialogue() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.any([c.signal, deadline]),
+        signal: anySignal([c.signal, deadline]),
         body: JSON.stringify(p),
       });
       const j = await res.json();

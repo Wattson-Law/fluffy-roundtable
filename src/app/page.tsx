@@ -59,6 +59,7 @@ import { PassageDialog } from "@/components/companion/PassageBookmark";
 import { localDateKey, getDiaryDays, upsertTodayDiary, clipToToday } from "@/lib/storage";
 import { art } from "@/lib/art";
 import { editorialCatalog, publicExhibit, reviewEdition } from "@/lib/public-exhibit";
+import { libraryToReading, type ReaderLibraryItem } from "@/lib/reader-account";
 import { catalogRound, readingItems } from "@/lib/hot-feed-data";
 import { sampleRound } from "@/lib/reading-samples";
 import type {
@@ -231,6 +232,11 @@ export default function Home() {
     const id = sessionRoomKey();
     openRoom([], id);
     setQuoted({ key: id, memory, value: `上次我提过「${memory.label}」。今天想接着聊聊。` });
+  }
+  /** One item from the reader's own Zhihu library: the clicked article only, never the whole shelf. */
+  function bringFromLibrary(item: ReaderLibraryItem) {
+    const row = pushTrail(libraryToReading(item)).find((t) => t.url === item.url);
+    if (row) openRoom([row], shelfArticleKey(row));
   }
   function fromShelf(item: ReadingTrailItem) {
     openRoom([item], shelfArticleKey(item));
@@ -446,6 +452,7 @@ export default function Home() {
           onJournal={() => setOverlay("journal")}
           journalCount={journal.length + dayCount}
           historyCount={history.length}
+          onBringReading={bringFromLibrary}
         />
         <main className="reading-main">
           <div className="shelf-breadcrumb community-path">
@@ -526,7 +533,7 @@ export default function Home() {
               </div>
               <a
                 className="prototype-link"
-                href={publicExhibit ? "./roadshow.html#film" : "/previews/roundtable-v6.1/index.html"}
+                href={publicExhibit ? "./roadshow.html#film" : "https://wattson-law.github.io/fluffy-roundtable/roadshow.html#film"}
                 target="_blank"
                 rel="noreferrer"
               >
