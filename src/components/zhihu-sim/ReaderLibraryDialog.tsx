@@ -55,7 +55,9 @@ export function ReaderLibraryDialog({ account, onClose, onSignedOut, onBring }: 
           )}
           {loading && <p className="library-note" role="status">糯糯正在帮你翻收藏夹…</p>}
           {!account.hasUserDataApi && (
-            <p className="library-note">这间小屋暂未开通知乎用户数据接口，暂时读不到收藏。登录状态仍会保留。</p>
+            <p className="library-note">
+              已通过知乎账号安全登录（AES-256-GCM 加密 HttpOnly Cookie，服务端零落库）。当前在线环境未配置开放平台 Access Secret，收藏夹暂不读取；你可以直接从首页热榜或任意文章点右下角看山带进圆桌共读。
+            </p>
           )}
           {account.hasUserDataApi && empty && !lib?.expired && (
             <p className="library-note">最近还没有公开的收藏或创作。去知乎收藏一篇，再回来点开这里吧。</p>

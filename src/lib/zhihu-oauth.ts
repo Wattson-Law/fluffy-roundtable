@@ -8,7 +8,7 @@ import "server-only";
  *  - 业务字段 code: 20000 表示成功；优先看 access_token / 用户对象是否存在。
  *  - token 过期或鉴权失败时停止访问，绝不静默退回 Access Secret 本人数据。
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 type Env = Record<string, string | undefined>;
 export type Send = (url: string, init?: RequestInit) => Promise<Response>;
@@ -81,8 +81,9 @@ export function siteOrigin(requestUrl: string, e: Env = process.env): string {
 export const redirectUriFor = (cfg: OAuthConfig, origin: string) =>
   cfg.redirectUri || `${origin}/api/auth/zhihu/callback`;
 
-export function buildAuthorizeUrl(cfg: Pick<OAuthConfig, "appId">, redirectUri: string): string {
+export function buildAuthorizeUrl(cfg: Pick<OAuthConfig, "appId">, redirectUri: string, state?: string): string {
   const q = new URLSearchParams({ redirect_uri: redirectUri, app_id: cfg.appId, response_type: "code" });
+  if (state) q.set("state", state);
   return `${AUTHORIZE_URL}?${q}`;
 }
 
@@ -114,7 +115,7 @@ export async function exchangeAuthorizationCode(
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: body.toString(), signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  const json = await readBody(res), data = asRecord(json.data);
+  const json = await readBody(res), data = asRecord(json.data ?? json.Data);
   // 2026-05-14 实测：成功时业务字段 code 为 20000。只看 access_token 是否存在，不把 20000 当错。
   const accessToken = str(json.access_token) || str(data.access_token);
   if (!res.ok || !accessToken) throw new Error(`zhihu_token_${res.status}`);
@@ -123,29 +124,50 @@ export async function exchangeAuthorizationCode(
   return { accessToken, expiresIn };
 }
 
-export async function fetchZhihuOAuthProfile(accessToken: string, send: Send = fetch): Promise<ZhihuOAuthUser> {
+function parseProfilePayload(json: Record<string, unknown>): ZhihuOAuthUser | null {
+  const envelope = asRecord(json.data ?? json.Data ?? json.user);
+  const u = Object.keys(envelope).length ? envelope : json;
+  const name = (str(u.name) || str(u.fullname) || str(u.Fullname)).slice(0, 40);
+  if (!name) return null;
+  const avatar = str(u.avatar) || str(u.avatar_url) || str(u.AvatarUrl);
+  const headline = str(u.headline) || str(u.Headline);
+  const urlToken = str(u.url_token) || str(u.UrlToken);
+  return {
+    name,
+    ...(/^https:\/\//.test(avatar) ? { avatar: avatar.slice(0, 400) } : {}),
+    ...(headline ? { headline: headline.slice(0, 80) } : {}),
+    ...(urlToken ? { urlToken: urlToken.slice(0, 80) } : {}),
+  };
+}
+
+export async function fetchZhihuOAuthProfile(
+  accessToken: string,
+  send: Send = fetch,
+  accessSecret?: string,
+): Promise<ZhihuOAuthUser> {
   const fallback: ZhihuOAuthUser = { name: "知乎读者" };
-  try {
-    const res = await send(PROFILE_URL, {
-      redirect: "error", cache: "no-store",
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+  // 官方 Hackathon Skill (v2026s2) 优先使用 Access Secret + X-OAuth-Token 调用 /user；若未配置或无结果再回落 Bearer OAuth token。
+  const headerSets: Record<string, string>[] = [];
+  if (accessSecret) {
+    headerSets.push({
+      Authorization: `Bearer ${accessSecret}`,
+      "X-OAuth-Token": accessToken,
+      "X-Request-Timestamp": String(Math.floor(Date.now() / 1000)),
+      Accept: "application/json",
     });
-    if (!res.ok) return fallback;
-    const json = await readBody(res), data = asRecord(json.data);
-    const u = Object.keys(data).length ? data : json; // tolerate { code: 20000, data: {...} } and a flat object
-    const name = (str(u.name) || str(u.fullname) || str(u.Fullname)).slice(0, 40);
-    if (!name) return fallback;
-    const avatar = str(u.avatar) || str(u.avatar_url) || str(u.AvatarUrl);
-    return {
-      name,
-      ...(/^https:\/\//.test(avatar) ? { avatar: avatar.slice(0, 400) } : {}),
-      ...(str(u.headline) ? { headline: str(u.headline).slice(0, 80) } : {}),
-      ...(str(u.url_token) ? { urlToken: str(u.url_token).slice(0, 80) } : {}),
-    };
-  } catch {
-    return fallback;
   }
+  headerSets.push({ Authorization: `Bearer ${accessToken}`, Accept: "application/json" });
+  for (const headers of headerSets) {
+    try {
+      const res = await send(PROFILE_URL, {
+        redirect: "error", cache: "no-store", headers, signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!res.ok) continue;
+      const parsed = parseProfilePayload(await readBody(res));
+      if (parsed) return parsed;
+    } catch { /* try next or return neutral fallback */ }
+  }
+  return fallback;
 }
 
 const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
@@ -243,13 +265,22 @@ export function openSession(token: string | undefined | null, key: Buffer, now =
   return { accessToken: s.accessToken, expiresAt: s.expiresAt, user: { ...s.user, name } };
 }
 
-/** A short-lived nonce proving the callback lands in the same browser that started the login. */
-export function newInitNonce(key: Buffer, now = Date.now()) {
-  return seal({ n: randomBytes(16).toString("base64url"), exp: now + INIT_TTL_SECONDS * 1000 }, key);
+/** A short-lived nonce proving the callback lands in the same browser that started the login, plus state match if echoed. */
+export function createInitChallenge(key: Buffer, now = Date.now()) {
+  const state = randomBytes(16).toString("base64url");
+  return { state, cookie: seal({ n: state, exp: now + INIT_TTL_SECONDS * 1000 }, key) };
 }
-export function validInitNonce(token: string | undefined | null, key: Buffer, now = Date.now()): boolean {
+export function newInitNonce(key: Buffer, now = Date.now()) {
+  return createInitChallenge(key, now).cookie;
+}
+export function validInitNonce(token: string | undefined | null, key: Buffer, now = Date.now(), returnedState?: string | null): boolean {
   const v = unseal<{ n?: unknown; exp?: unknown }>(token, key);
-  return !!v && typeof v.n === "string" && v.n.length >= 16 && typeof v.exp === "number" && v.exp > now;
+  if (!v || typeof v.n !== "string" || v.n.length < 16 || typeof v.exp !== "number" || v.exp <= now) return false;
+  if (returnedState) {
+    const a = Buffer.from(v.n), b = Buffer.from(returnedState);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  }
+  return true;
 }
 
 /** Public, token-free view of a session. */

@@ -23,11 +23,12 @@ test('OAuth is off without app credentials; redirect URI and authorize URL follo
   assert.equal(z.redirectUriFor(z.oauthConfig({ ...env, ZHIHU_OAUTH_REDIRECT_URI: 'https://x.example/cb' }), 'https://a'), 'https://x.example/cb');
   assert.equal(z.siteOrigin('http://10.0.0.5:10000/api/auth/zhihu/login', { RENDER_EXTERNAL_URL: 'https://room-test.onrender.com' }), 'https://room-test.onrender.com');
   assert.equal(z.siteOrigin('http://127.0.0.1:3100/x', {}), 'http://127.0.0.1:3100');
-  const u = new URL(z.buildAuthorizeUrl(cfg, redirect));
+  const u = new URL(z.buildAuthorizeUrl(cfg, redirect, 'state-xyz'));
   assert.equal(u.origin + u.pathname, 'https://openapi.zhihu.com/authorize');
   assert.equal(u.searchParams.get('redirect_uri'), redirect);
   assert.equal(u.searchParams.get('app_id'), 'fixture-app');
   assert.equal(u.searchParams.get('response_type'), 'code');
+  assert.equal(u.searchParams.get('state'), 'state-xyz');
   assert.ok(!u.href.includes('fixture-app-key'));
 });
 
@@ -49,16 +50,26 @@ test('token exchange posts the form fields and treats business code 20000 as suc
   const form = new URLSearchParams(seen.init.body);
   assert.deepEqual(Object.fromEntries(form), { app_id: 'fixture-app', app_key: 'fixture-app-key', grant_type: 'authorization_code', redirect_uri: redirect, code: 'the-code' });
   assert.deepEqual(await z.exchangeAuthorizationCode(cfg, 'c', redirect, async () => Response.json({ code: 20000, access_token: 'flat' })), { accessToken: 'flat', expiresIn: 3600 });
+  assert.deepEqual(await z.exchangeAuthorizationCode(cfg, 'c', redirect, async () => Response.json({ Code: 20000, Data: { access_token: 'cap', expires_in: 1800 } })), { accessToken: 'cap', expiresIn: 1800 });
   await assert.rejects(z.exchangeAuthorizationCode(cfg, 'c', redirect, async () => Response.json({ code: 40001, message: 'bad' })));
   await assert.rejects(z.exchangeAuthorizationCode(cfg, 'c', redirect, async () => Response.json({ access_token: 'x' }, { status: 500 })));
 });
 
-test('profile tolerates code 20000 envelopes and falls back to a neutral name', async () => {
+test('profile prefers official accessSecret + X-OAuth-Token headers, falls back to Bearer token, and tolerates envelopes', async () => {
+  const seen = [];
   const p = await z.fetchZhihuOAuthProfile('tok', async (url, init) => {
+    seen.push({ url, h: init.headers });
+    return Response.json({ Code: 20000, Data: { Fullname: '官方资料', AvatarUrl: 'https://pic.zhimg.com/b.jpg', Headline: '爱看知乎', UrlToken: 'official' } });
+  }, 'access-sec');
+  assert.deepEqual(p, { name: '官方资料', avatar: 'https://pic.zhimg.com/b.jpg', headline: '爱看知乎', urlToken: 'official' });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].h.Authorization, 'Bearer access-sec');
+  assert.equal(seen[0].h['X-OAuth-Token'], 'tok');
+  const p2 = await z.fetchZhihuOAuthProfile('tok', async (url, init) => {
     assert.equal(url, 'https://openapi.zhihu.com/user'); assert.equal(init.headers.Authorization, 'Bearer tok');
     return Response.json({ code: 20000, data: { fullname: '小读者', avatar_url: 'https://pic.zhimg.com/a.jpg', headline: '爱读书', url_token: 'reader' } });
   });
-  assert.deepEqual(p, { name: '小读者', avatar: 'https://pic.zhimg.com/a.jpg', headline: '爱读书', urlToken: 'reader' });
+  assert.deepEqual(p2, { name: '小读者', avatar: 'https://pic.zhimg.com/a.jpg', headline: '爱读书', urlToken: 'reader' });
   assert.deepEqual(await z.fetchZhihuOAuthProfile('tok', async () => new Response('nope', { status: 404 })), { name: '知乎读者' });
   assert.deepEqual(await z.fetchZhihuOAuthProfile('tok', async () => { throw new Error('down'); }), { name: '知乎读者' });
 });
@@ -98,8 +109,10 @@ test('sealed cookies round-trip, reject tampering, the wrong key and expiry', ()
   assert.equal(z.openSession(sealed, cfg.cookieKey, now + 61_000), null);
   assert.equal(z.openSession('garbage', cfg.cookieKey), null);
   assert.deepEqual(z.publicUser(s), { name: '读者' });
-  const nonce = z.newInitNonce(cfg.cookieKey, now);
+  const { state, cookie: nonce } = z.createInitChallenge(cfg.cookieKey, now);
   assert.ok(z.validInitNonce(nonce, cfg.cookieKey, now + 1000));
+  assert.ok(z.validInitNonce(nonce, cfg.cookieKey, now + 1000, state));
+  assert.equal(z.validInitNonce(nonce, cfg.cookieKey, now + 1000, 'wrong-state'), false);
   assert.equal(z.validInitNonce(nonce, cfg.cookieKey, now + 601_000), false);
   assert.equal(z.validInitNonce(undefined, cfg.cookieKey, now), false);
   assert.equal(z.validInitNonce(z.seal({ n: 'short', exp: now + 9e5 }, cfg.cookieKey), cfg.cookieKey, now), false);

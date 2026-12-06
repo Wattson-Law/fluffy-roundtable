@@ -19,10 +19,11 @@ export async function GET(req: NextRequest) {
   };
   if (!cfg) return back("error");
   const code = callbackCode(req.nextUrl.searchParams);
-  if (!code || !validInitNonce(req.cookies.get(INIT_COOKIE)?.value, cfg.cookieKey)) return back("error");
+  const returnedState = req.nextUrl.searchParams.get("state");
+  if (!code || !validInitNonce(req.cookies.get(INIT_COOKIE)?.value, cfg.cookieKey, Date.now(), returnedState)) return back("error");
   try {
     const { accessToken, expiresIn } = await exchangeAuthorizationCode(cfg, code, redirectUriFor(cfg, origin));
-    const user = await fetchZhihuOAuthProfile(accessToken);
+    const user = await fetchZhihuOAuthProfile(accessToken, fetch, cfg.accessSecret);
     const res = back("ok");
     res.cookies.set(SESSION_COOKIE, sealSession({ accessToken, expiresAt: Date.now() + expiresIn * 1000, user }, cfg.cookieKey), {
       httpOnly: true, sameSite: "lax", path: "/", secure, maxAge: expiresIn,
