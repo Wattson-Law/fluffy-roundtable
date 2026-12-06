@@ -23,7 +23,7 @@ import { anySignal, timeoutSignal } from "@/lib/abort-any";
 
 const endpoint = "/api/roundtable/chat";
 const reasons: Record<string, string> = {
-  busy: "同时开口的伙伴太多，这句没有排队，可以稍后再问",
+  busy: "同时开口的伙伴太多，稍后再试试",
   limited: "模型限流或额度不足",
   access: "模型未授权",
   timeout: "模型回应超时",
@@ -33,7 +33,7 @@ const reasons: Record<string, string> = {
   no_reading: "这桌还没有共享原句",
   offline: "在线伙伴暂未开放",
   invite_required: "展台口令已失效，请刷新页面重新进入",
-  review_limit: "展台本轮的在线对话名额已用完，请稍后再试",
+  review_limit: "当前在线聊得太热闹啦，稍后再来试试",
 };
 /** Only Home owns this hook. The portable trial never imports a transport or queries status. */
 export function usePetDialogue() {

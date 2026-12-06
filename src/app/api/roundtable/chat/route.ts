@@ -1,11 +1,11 @@
 import "server-only";
-import { readJson, reviewAccess, reviewBudget, reviewDeployment, reviewSettings } from "@/lib/review-service";
+import { readJson, reviewAccess, reviewDeployment, reviewSettings, takeChatQuota } from "@/lib/review-service";
 import { parsePetRequest } from "@/lib/pet-dialogue";
 import { planPetTurn } from "@/lib/pet-turn-plan";
 import { requestPetReply } from "@/lib/pet-model";
 
 // A single local development process shares the individual test plan. Never queue abandoned turns.
-const MAX_IN_FLIGHT = 4;
+const MAX_IN_FLIGHT = 8;
 let inFlight = 0;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   if (p.mode === "handoff" && plan.floor === "reader") return json({ source: "reader_floor" });
   if (!p.reading && plan.fact) return json({ error: "no_reading" }, 422);
   if (inFlight >= MAX_IN_FLIGHT) return json({ error: "busy" }, 429);
-  if (hosted && !reviewBudget.chat.take()) return json({error:"review_limit"},429);
+  if (hosted && !takeChatQuota(req)) return json({error:"review_limit"},429);
   inFlight++;
   try {
     const reply = await requestPetReply(p, c, req.signal);

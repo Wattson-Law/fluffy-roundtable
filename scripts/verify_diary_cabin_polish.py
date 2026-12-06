@@ -15,9 +15,13 @@ def button(page, label):
     return page.get_by_role('button', name=label, exact=True)
 
 
-def capture(page, shots, name):
+def settle(page):
     # Chromium applies the new media query layout on the frame after a viewport resize.
     page.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+
+
+def capture(page, shots, name):
+    settle(page)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     dialog = page.locator('dialog[open]')
     assert dialog.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
@@ -184,6 +188,7 @@ def desktop_chat(page, shots):
     }''')
     capture(page, shots, 'cabin-active-and-picks')
     page.set_viewport_size(PHONE)
+    settle(page)
     assert cards.first.bounding_box()['y'] < cards.last.bounding_box()['y']
     cards.last.scroll_into_view_if_needed()
     capture(page, shots, 'mobile-cabin')

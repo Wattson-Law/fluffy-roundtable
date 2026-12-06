@@ -8,7 +8,7 @@
 | 入口 | 适合谁 | 说明 |
 |---|---|---|
 | [**公开体验站（免密）**](https://wattson-law.github.io/fluffy-roundtable/) | 所有人 | 静态 Pages，真实知乎热榜快照 + 本机接话引擎，不调用在线模型，不需要登录 |
-| **评委在线站（真模型）** | 受邀评委 | 同一套首页与四位伙伴，接入真实大模型和知乎开放平台；网址与口令单独发放，[开通与验收方式](docs/live-service.md) |
+| [**在线站（真模型 · 免密直进）**](https://nashville-recommended-hidden-myself.trycloudflare.com) | 所有人 | 同一套首页与四位伙伴，接入真实大模型和知乎开放平台，点开即聊、无需口令；单 IP 公平限流（每分钟 12 次 / 每天 80 次）保护公共额度，额度用尽时无缝切到本机离线四宠引擎，[开通与验收方式](docs/live-service.md) |
 | [**产品路演页**](https://wattson-law.github.io/fluffy-roundtable/roadshow.html) · [主讲手卡](https://wattson-law.github.io/fluffy-roundtable/presenter.html) | 路演观众 | 一页看懂产品、角色原画与演示影片 |
 | [**产品说明计划书**](docs/产品说明计划书-毛茸茸圆桌-V4.2.md) | 评审材料 | V4.2 完整产品说明 |
 

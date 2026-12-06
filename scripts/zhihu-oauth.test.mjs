@@ -106,7 +106,7 @@ test('sealed cookies round-trip, reject tampering, the wrong key and expiry', ()
 });
 
 const site = 'https://room-test.onrender.com', invite = 'a-long-invitation-for-a-fixture-only';
-const renv = { NODE_ENV: 'production', RENDER: 'true', FLUFFY_REVIEW_SERVICE: '1', RENDER_EXTERNAL_URL: site, REVIEW_INVITE: invite, REVIEW_PROVIDER: 'deepseek', REVIEW_MODEL_API_KEY: 'fixture-service-key', REVIEW_MODEL_ID: 'fixture-model' };
+const renv = { NODE_ENV: 'production', RENDER: 'true', FLUFFY_REVIEW_SERVICE: '1', RENDER_EXTERNAL_URL: site, REVIEW_INVITE: invite, REVIEW_REQUIRE_INVITE: '1', REVIEW_PROVIDER: 'deepseek', REVIEW_MODEL_API_KEY: 'fixture-service-key', REVIEW_MODEL_ID: 'fixture-model' };
 const auth = { authorization: 'Basic ' + Buffer.from('judge:' + invite).toString('base64') };
 const rq = (path, headers = {}, method = 'GET') => new Request(site + path, { method, headers: { host: 'room-test.onrender.com', ...headers } });
 
@@ -142,7 +142,7 @@ test('proxy whitelists exactly the four Zhihu auth routes and budgets were raise
   const t = Date.UTC(2026, 11, 4, 10);
   assert.ok(reviewBudget.chat.take(30, t), 'a judge can send 30 turns in a minute');
   const svc = await readFile(new URL('../src/lib/review-service.ts', import.meta.url), 'utf8');
-  assert.match(svc, /chat: budget\(30, 600\), catalog: budget\(40, 800\)/);
+  for (const raised of [/chat: budget\(60, 3000\)/, /chatPerIp: ipBudget\(12, 80\)/, /chatVip: budget\(30, 500\)/, /catalog: budget\(60, 1200\)/]) assert.match(svc, raised);
 });
 
 test('anySignal and timeoutSignal work without the native AbortSignal.any/timeout', async () => {
