@@ -70,7 +70,7 @@ def check_journey(ctx, base, *, live=False, shots=None, width=1280, hosted_pitch
     if live:
         expect(room.locator('.pet-test-floor')).to_be_visible(timeout=15000)
         box.fill(box.input_value()+' 猫猫，陪我说两句就好。')
-        with p.expect_response(lambda r: r.request.method=='POST' and urlsplit(r.url).path=='/api/roundtable/chat',timeout=45000) as response:
+        with p.expect_response(lambda r: r.request.method=='POST' and urlsplit(r.url).path=='/api/roundtable/chat',timeout=60000) as response:
             btn(room,'发送消息').click()
         res=response.value; data=res.json(); assert res.ok and data.get('source')=='model', (res.status,data.get('error'))
         expect(latest_pet(room)).to_contain_text(data['reply']['text']); assert len(posts)==1 and set(posts[0])=={'mode','turns'},posts

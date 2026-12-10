@@ -11,7 +11,8 @@ const home=(extra={})=>new Request(site+'/',{headers:{host:'room-test.onrender.c
 test('only explicitly configured production credentials enable a hosted service; a personal plan cannot be promoted implicitly',()=>{
  assert.equal(reviewSettings(env)?.provider,'deepseek');
  assert.equal(reviewSettings({...env,REVIEW_PROVIDER:'token-plan',REVIEW_MODEL_API_KEY:'sk-sp-fixture-only'})?.provider,'token-plan');
- for(const changes of [{NODE_ENV:'development'},{FLUFFY_REVIEW_SERVICE:'0'},{REVIEW_INVITE:'short'}, {REVIEW_PROVIDER:'arbitrary-url'},{REVIEW_MODEL_ID:''},{RENDER_EXTERNAL_URL:'http://room-test.onrender.com'},{RENDER_EXTERNAL_URL:site+'/path'},{REVIEW_MODEL_API_KEY:''},{REVIEW_MODEL_API_KEY:'sk-sp-fixture-only'},{REVIEW_PROVIDER:'bailian',REVIEW_MODEL_API_KEY:'sk-sp-fixture-only'},{QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY:env.REVIEW_MODEL_API_KEY},{REVIEW_PROVIDER:'token-plan',REVIEW_MODEL_API_KEY:'sk-sp-local-only',QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY:'sk-sp-local-only'}]) assert.equal(reviewSettings({...env,...changes}),null);
+ assert.equal(reviewSettings({...env,REVIEW_PROVIDER:'fortytwo',REVIEW_MODEL_ID:'deepseek/deepseek-v4.1-flash-1017:free'})?.model,'deepseek/deepseek-v4.1-flash-1017:free');
+ for(const changes of [{NODE_ENV:'development'},{FLUFFY_REVIEW_SERVICE:'0'},{REVIEW_INVITE:'short'}, {REVIEW_PROVIDER:'arbitrary-url'},{REVIEW_MODEL_ID:''},{REVIEW_MODEL_ID:'../bad'},{REVIEW_MODEL_ID:'a/b/c'},{RENDER_EXTERNAL_URL:'http://room-test.onrender.com'},{RENDER_EXTERNAL_URL:site+'/path'},{REVIEW_MODEL_API_KEY:''},{REVIEW_MODEL_API_KEY:'sk-sp-fixture-only'},{REVIEW_PROVIDER:'bailian',REVIEW_MODEL_API_KEY:'sk-sp-fixture-only'},{QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY:env.REVIEW_MODEL_API_KEY},{REVIEW_PROVIDER:'token-plan',REVIEW_MODEL_API_KEY:'sk-sp-local-only',QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY:'sk-sp-local-only'}]) assert.equal(reviewSettings({...env,...changes}),null);
  assert.equal(reviewHealth(env).revision,'a'.repeat(40)); assert.equal(reviewHealth({...env,REVIEW_INVITE:''}).ready,false);
  assert.ok(!JSON.stringify(reviewHealth(env)).includes(invite));
 });
@@ -87,9 +88,9 @@ test('JSON reader rejects oversized streamed bodies without a Content-Length and
 });
 test('a hosted pet uses only its own provider, retains persona validation and never follows a redirect',async()=>{
  const p={mode:'reader',turns:[{speaker:'user',text:'猫猫，今天就陪我坐一会吧。'}]};
- for(const [provider,endpoint] of [['deepseek','https://api.deepseek.com/chat/completions'],['bailian','https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'],['token-plan','https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions']]){
-  const reply=await requestPetReply(p,reviewSettings({...env,REVIEW_PROVIDER:provider}),new AbortController().signal,async(url,init)=>{
-   assert.equal(url,endpoint); assert.equal(init.redirect,'error'); assert.equal(init.headers.Authorization,'Bearer fixture-service-key'); assert.equal(JSON.parse(init.body).model,'fixture-model');
+ for(const [provider,endpoint,model] of [['deepseek','https://api.deepseek.com/chat/completions','fixture-model'],['bailian','https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions','fixture-model'],['token-plan','https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions','fixture-model'],['fortytwo','https://api.fortytwo.network/v1/chat/completions','deepseek/deepseek-v4.1-flash-1017:free']]){
+  const reply=await requestPetReply(p,reviewSettings({...env,REVIEW_PROVIDER:provider,REVIEW_MODEL_ID:model}),new AbortController().signal,async(url,init)=>{
+   assert.equal(url,endpoint); assert.equal(init.redirect,'error'); assert.equal(init.headers.Authorization,'Bearer fixture-service-key'); assert.equal(JSON.parse(init.body).model,model);
    return Response.json({choices:[{message:{content:JSON.stringify({speaker:'purr_cat',text:'好，那我坐你旁边。'})}}]});
   }); assert.equal(reply.speaker,'purr_cat');
  }

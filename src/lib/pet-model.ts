@@ -186,6 +186,7 @@ const hostedEndpoints = {
   deepseek: "https://api.deepseek.com",
   bailian: "https://dashscope.aliyuncs.com/compatible-mode/v1",
   "token-plan": PET_ENDPOINT,
+  fortytwo: "https://api.fortytwo.network/v1",
 } as const;
 export async function requestPetReply(
   p: PetPacket,
@@ -206,7 +207,8 @@ export async function requestPetReply(
   // V4.0 采样温度分档：证据核查要稳（0.2），多宠接力要活（0.95），单宠支持/handoff 居中（0.85）。
   const lively = drama || coRead || roundtable;
   const picks = fact ? [] : recommendPicksForTurn(mp.turns, plan.emotion, p.reading?.title);
-  const timeout = AbortSignal.timeout(22_000);
+  // FortyTwo runs swarm inference (~12-28s on multi-pet turns); keep tighter timeout on direct providers.
+  const timeout = AbortSignal.timeout(config.provider === "fortytwo" ? 45_000 : 22_000);
   try {
     const endpoint = config.provider ? hostedEndpoints[config.provider] : PET_ENDPOINT;
     const r = await send(endpoint + "/chat/completions", {
@@ -222,7 +224,11 @@ export async function requestPetReply(
         model: config.model,
         messages: petMessages(p, plan),
         response_format: { type: "json_object" },
-        ...(config.provider === "deepseek" ? { thinking: { type: "disabled" } } : { enable_thinking: false }),
+        ...(config.provider === "deepseek"
+          ? { thinking: { type: "disabled" } }
+          : config.provider === "fortytwo"
+            ? {}
+            : { enable_thinking: false }),
         temperature: fact ? 0.2 : lively ? 0.95 : 0.85,
         // 接力轮要装下 2～3 只的 JSON，放宽到 900 绝不截断；普通单气泡仍保持 400。
         max_tokens: lively ? 900 : 400,
@@ -242,7 +248,14 @@ export async function requestPetReply(
     try {
       obj = JSON.parse(content);
     } catch {
-      throw new Error("invalid_reply");
+      const stripped = typeof content === "string"
+        ? content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")
+        : "";
+      try {
+        obj = JSON.parse(stripped);
+      } catch {
+        throw new Error("invalid_reply");
+      }
     }
     if (obj && typeof obj === "object" && "pass" in obj) {
       if (p.mode === "handoff" && obj.pass === true && Object.keys(obj).length === 1) return null;

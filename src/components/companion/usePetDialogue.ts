@@ -138,7 +138,7 @@ export function usePetDialogue() {
       ids: ids.current,
       reading: sharedFor(room),
     });
-    const deadline = timeoutSignal(26000);
+    const deadline = timeoutSignal(50000);
     const c = new AbortController();
     active.current = c;
     setBusy(true);
